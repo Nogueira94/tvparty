@@ -1,0 +1,36 @@
+# On a server with a domain. Only a proxy on the same machine reaches the game: yours, or the Caddy below
+services:
+  app:
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    environment:
+      LAN_IP: ""
+
+  # Only with DOMAIN: gets the certificate by itself and compresses the site
+  caddy:
+    image: caddy:2-alpine
+    profiles: [caddy]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: local
+
+volumes:
+  caddy_data:
+  caddy_config:

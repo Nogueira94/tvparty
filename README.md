@@ -6,6 +6,8 @@ The code and the docs are in English. Everything the players see is in Brazilian
 
 ## Getting started
 
+You need Node.js 24 or newer.
+
 ```bash
 npm install -g pnpm   # if you need it
 pnpm install
@@ -46,7 +48,7 @@ apps/web        React + Vite, TV (/ and /tv) and phone (/join/:code)
 packages/shared Types used by both
 test-games.mjs  Protocol tests: rooms and every game
 e2e             Matches in the browser, sound and a layout inspector
-scripts         The pipeline (pnpm check)
+scripts         The pipeline (pnpm check) and the container check
 docs            Design of the games and the product concept
 mascot          Caneco: sprites, the generator and an Android version
 ```
@@ -81,7 +83,42 @@ BASE_URL=http://localhost:5173 pnpm test:e2e   # browser; needs pnpm dev running
 
 Screenshots are saved in `e2e/screenshots`. `CPU_SLOWDOWN=4 pnpm test:e2e` plays as if on a machine four times slower, which helps to find tests that only pass on fast computers.
 
-## Production
+## Docker
+
+A container is a closed box with the game and everything it needs. It is the easiest way to leave the game running on a Raspberry Pi or on a server. You need Docker with Compose, `make` and `git`. To change the code, `pnpm dev` is still the best way.
+
+### At home: this computer or a Raspberry Pi
+
+```bash
+make up        # builds, starts and prints the addresses for the TV and the phones
+make status    # is it running?
+make logs      # what it says (Ctrl+C to leave)
+make down      # stops it
+```
+
+- It starts by itself after a restart of the machine, unless you stopped it.
+- To use another port: `make up PORT=9000`.
+- **QR code:** when the TV opens `localhost`, the QR code uses the address of the machine, found by `make up`. If it is wrong (with a VPN, for example), say it yourself: `make up LAN_IP=192.168.0.10`. When the TV opens the game by its address, there is nothing to set.
+- **Raspberry Pi:** it needs a 64-bit system. Raspberry Pi OS may warn that it cannot limit the memory; the game works anyway.
+
+### On a server
+
+```bash
+make up-public                     # behind the proxy the server already has
+make up-public DOMAIN=example.com  # with a proxy (Caddy) and HTTPS included
+```
+
+- Without `DOMAIN`, the game only answers on `127.0.0.1:8080`. Point your proxy there and allow WebSocket on `/socket.io`.
+- With `DOMAIN`, the address must already point to the server, and ports 80 and 443 must be free. Caddy gets the certificate by itself.
+- **Update:** `git pull`, then the same command again. Rooms live in memory, so an update ends the matches that are being played.
+
+### How it is protected
+
+The game runs without administrator rights, on a read-only disk, with limits of memory and processes. The files are `Dockerfile`, `compose.yaml` (what is the same everywhere), `compose.override.yaml` (at home), `compose.public.yaml` (on a server) and `Caddyfile`.
+
+`make check-image` needs Node.js 24 and `pnpm install`. It builds the image for both kinds of processor, plays every game against it, tries it behind HTTPS and removes what it created. It takes about a minute.
+
+## Production without Docker
 
 ```bash
 pnpm install

@@ -19,6 +19,9 @@ const MAX_ROOM_PLAYERS = 20;
 
 /** First private IPv4 of this machine, so the QR code never points at localhost. */
 function getLanIp(): string | null {
+  // A container only sees its own network: whoever starts it says the address, or leaves it empty
+  const given = process.env['LAN_IP'];
+  if (given !== undefined) return given || null;
   const all = Object.values(networkInterfaces())
     .flatMap((list) => list ?? [])
     .filter((i) => i.family === 'IPv4' && !i.internal)

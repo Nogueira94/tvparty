@@ -1,0 +1,17 @@
+# What is the same everywhere. `make up` adds compose.override.yaml, `make up-public` adds compose.public.yaml
+name: tv-party-games
+
+services:
+  app:
+    image: ${IMAGE:-tv-party-games:local}
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # 150 full rooms took 320 MB. No limit of processor: the game only uses one core, and a limit made it stutter
+    mem_limit: 512m
+    pids_limit: 64
+    logging:
+      driver: local
