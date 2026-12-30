@@ -217,8 +217,8 @@ export const sfx = {
   ding: (n = 0) => { const hz = 1318 * (1 + (n % 4) * 0.06); tone(hz, { wave: 'sine', gain: 0.24, dur: 0.5 }); tone(hz * 2.4, { wave: 'sine', gain: 0.08, dur: 0.3 }); },
   /** A customer walks out and slams the door. */
   slam: () => { run('D4 B3', 0.09, { wave: 'sawtooth', gain: 0.1, dur: 0.1 }); hiss({ gain: 0.45, dur: 0.14, at: 0.2, freq: 500, type: 'lowpass' }); tone(95, { wave: 'sine', gain: 0.5, dur: 0.18, at: 0.2, to: 45 }); },
-  /** A barrel goes up. */
-  boom: () => { hiss({ gain: 0.8, dur: 0.9, freq: 1600, to: 90, type: 'lowpass' }); tone(120, { wave: 'sine', gain: 0.8, dur: 0.7, to: 28 }); tone(240, { wave: 'sawtooth', gain: 0.15, dur: 0.35, to: 40 }); hiss({ gain: 0.14, dur: 1.4, at: 0.5, freq: 600, type: 'lowpass' }); },
+  /** A barrel goes up. The noise is different every time: any louder and it sometimes clips. */
+  boom: () => { hiss({ gain: 0.55, dur: 0.9, freq: 1600, to: 90, type: 'lowpass' }); tone(120, { wave: 'sine', gain: 0.65, dur: 0.7, to: 28 }); tone(240, { wave: 'sawtooth', gain: 0.15, dur: 0.35, to: 40 }); hiss({ gain: 0.14, dur: 1.4, at: 0.5, freq: 600, type: 'lowpass' }); },
   /** The fuse catches. */
   fuse: () => { hiss({ gain: 0.3, dur: 0.1, freq: 5000 }); hiss({ gain: 0.14, dur: 1.3, at: 0.08, freq: 6500, to: 8500 }); },
   /** A lamp on the barrel: every colour has its own note. */
