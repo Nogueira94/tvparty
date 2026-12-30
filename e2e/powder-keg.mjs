@@ -13,7 +13,7 @@ async function read(p, kind) {
   return panel(p, kind).evaluate((box, kind) => {
     const all = (id) => [...box.querySelectorAll(`[data-testid=${id}]`)], n = (x) => +x;
     if (kind === 'hoses') return { kind, rules: all('rule').map((e) => ({ n: +e.dataset.n, text: e.lastElementChild.textContent })) };
-    if (kind === 'taps') { const d = all('direction')[0]; return { kind, names: all('tap-name').map((e) => ({ name: e.lastElementChild.textContent })), below: +d.dataset.below, lowGoesDown: d.dataset.low === 'down' }; }
+    if (kind === 'taps') { const d = all('direction')[0]; return { kind, names: all('tap-name').map((e) => ({ n: +e.firstElementChild.textContent, name: e.lastElementChild.textContent })), below: +d.dataset.below, lowGoesDown: d.dataset.low === 'down' }; }
     if (kind === 'valve') return { kind, rows: all('valve-row').map((e) => ({ lamp: +e.dataset.lamp, at: [...e.children].slice(1).map((c) => +c.textContent) })) };
     if (kind === 'labels') return { kind, columns: all('column').map((e) => e.dataset.labels.split(',').map(n)), labelIds: Object.fromEntries(all('column').flatMap((e) => { const ids = e.dataset.labels.split(','); return [...e.querySelectorAll('[aria-label]')].map((x, i) => [x.getAttribute('aria-label'), +ids[i]]); })) };
     return { kind, rows: all('light-row').map((e) => ({ from: +e.dataset.from, to: +e.dataset.to })) };

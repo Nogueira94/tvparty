@@ -196,6 +196,39 @@ test('no signal: nobody can stop the fuse for ever, and an empty team still blow
   const v = new Table(4, {}, 2).live(), gone = v.hands(0); v.here(gone).run(GRACE_MS + 200).solveAll(1).wait(END_MS); v.s = game.nextPhase(v.s); v.here(gone).live().wait(100); assert.ok(!v.p.teams[0]!.waiting); assert.equal(v.priv(v.hands(0)).role, 'both');
 });
 
+test('halves of a manual: it does not matter who reads first', () => {
+  seed(11);
+  for (let n = 0; n < 1000; n++) {
+    const manual = writeManual(), kind = KINDS[n % KINDS.length]!, [a] = pagesOf(manual, [kind], 1), [b] = pagesOf(manual, [kind], 2);
+    const m = buildModule(kind, manual, 2), view = viewOf(m.kind === 'valve' ? { ...m, heldAt: 1 } : m);
+    assert.equal(answer(view, join(b!, a!)), answer(view, join(a!, b!)), kind);
+  }
+});
+
+test('a phone that drops or comes back only lets go of the valve it was holding', () => {
+  const lampOf = (t: Table, k: number) => (t.views(k)[t.at(k, 'valve')] as Extract<ModuleView, { kind: 'valve' }>).lamp;
+  for (let i = 1; ; i++) {
+    seed(i); const t = new Table(9).live(); if (t.at(0, 'valve') < 0) continue;
+    const hands = t.hands(1), [reader] = t.p.teams[1]!.manualIds, [other] = t.p.teams[0]!.manualIds, far = t.hands(0);
+    t.do(hands, 'hold', { module: t.at(1, 'valve') }); const lamp = lampOf(t, 1); assert.notEqual(lamp, null);
+    const holds = (what: string) => { assert.equal(t.hands(1), hands); assert.equal(lampOf(t, 1), lamp, what); };
+    t.here(other!); holds('a reader of another team drops'); t.here(); holds('and comes back');
+    t.here(far); holds('the hands of another team drop'); t.run(GRACE_MS + 500); holds('and give the barrel away'); t.here(); holds('and take it back');
+    t.here(reader!); holds('their own reader drops'); t.run(GRACE_MS + 500); holds('and gives the pages away'); t.here(); holds('and takes them back');
+    t.here(hands); assert.equal(lampOf(t, 1), null, 'whoever was holding it drops');
+    break;
+  }
+});
+
+test('whoever comes back to the barrel finds the valve free', () => {
+  for (let i = 1; ; i++) {
+    seed(i); const t = new Table(4).live(), k = t.at(0, 'valve'); if (k < 0) continue;
+    const first = t.hands(0); t.here(first).run(GRACE_MS + 500); const second = t.hands(0); assert.notEqual(second, first);
+    t.do(second, 'hold', { module: k }).here(); assert.equal(t.hands(0), first);
+    assert.equal((t.views(0)[k] as Extract<ModuleView, { kind: 'valve' }>).lamp, null); break;
+  }
+});
+
 test('somebody holding the valve drops: it lets go by itself', () => {
   for (let i = 1; ; i++) { seed(i); const t = new Table(4).live(), k = t.at(0, 'valve'); if (k < 0) continue; const id = t.hands(0); t.do(id, 'hold', { module: k }).here(id); const v = t.views(0)[k] as Extract<ModuleView, { kind: 'valve' }>; assert.equal(v.lamp, null); assert.equal(t.p.teams[0]!.errors, 0); break; }
 });

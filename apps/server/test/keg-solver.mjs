@@ -38,7 +38,8 @@ export function answer(view, page) {
   switch (view.kind) {
     case 'hoses': return hoseToCut(view.hoses, page.rules);
     case 'taps': {
-      const listed = page.names.map((x) => x.name).filter((x) => view.taps.includes(x));
+      // By number: the halves of a manual come in any order
+      const listed = [...page.names].sort((x, y) => x.n - y.n).map((x) => x.name).filter((x) => view.taps.includes(x));
       const order = (view.pressure < page.below) === page.lowGoesDown ? listed : listed.reverse();
       return view.taps.indexOf(order[view.open.length]);
     }

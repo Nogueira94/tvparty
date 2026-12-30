@@ -101,6 +101,15 @@ function partsOf(s: PowderKegState, t: Keg): { barrelId: string | null; manualId
 
 const dropValves = (modules: Module[]): Module[] => (modules.some((m) => m.kind === 'valve' && m.heldAt !== null) ? modules.map((m) => (m.kind === 'valve' ? { ...m, heldAt: null } : m)) : modules);
 
+/** Between two moments, a valve is let go only where its own pair of hands dropped or changed. The other tables notice nothing. */
+function freeValves(before: PowderKegState, after: PowderKegState): PowderKegState {
+  const teams = after.teams.map((t) => {
+    const hands = partsOf(before, t).barrelId, stays = hands === partsOf(after, t).barrelId && !(hands && after.offline.has(hands));
+    return stays ? t : { ...t, modules: dropValves(t.modules) };
+  });
+  return { ...after, teams };
+}
+
 // ─── Rounds ──────────────────────────────────────────────────────────────────
 
 function startRound(s: PowderKegState, round: number): PowderKegState {
@@ -192,7 +201,7 @@ function noticeAbsence(s: PowderKegState): PowderKegState {
   const now = Date.now();
   const gone = [...s.offline].filter(([id, since]) => !s.away.has(id) && now - since >= GRACE_MS).map(([id]) => id);
   if (!gone.length) return s.stale ? { ...s, stale: false } : s;
-  return { ...s, stale: false, away: new Set([...s.away, ...gone]), teams: s.teams.map((t) => (t.ids.some((id) => gone.includes(id)) ? { ...t, modules: dropValves(t.modules) } : t)) };
+  return freeValves(s, { ...s, stale: false, away: new Set([...s.away, ...gone]) });
 }
 
 function burn(s: PowderKegState): PowderKegState {
@@ -284,13 +293,7 @@ export const powderKegDefinition: GameDefinition<PowderKegState, PowderKegAction
     const everyone = state.teams.flatMap((t) => t.ids);
     const offline = new Map(everyone.filter((id) => !activeIds.includes(id)).map((id) => [id, state.offline.get(id) ?? Date.now()]));
     const back = [...state.offline.keys()].some((id) => !offline.has(id));
-    const dropped = [...offline.keys()].filter((id) => !state.offline.has(id));
-    return {
-      ...state, offline, stale: state.stale || back,
-      away: new Set([...state.away].filter((id) => offline.has(id))),
-      // Whoever had a hand on a valve lost it, or somebody is about to take it over
-      teams: back || dropped.length ? state.teams.map((t) => ({ ...t, modules: dropValves(t.modules) })) : state.teams,
-    };
+    return freeValves(state, { ...state, offline, stale: state.stale || back, away: new Set([...state.away].filter((id) => offline.has(id))) });
   },
 
   tick(state: PowderKegState): PowderKegState {
