@@ -13,6 +13,7 @@ import { OrderUpTVWrapper, OrderUpMobileWrapper } from './order-up/index.tsx';
 import { OrderUpFinal, orderUpPhoneFinal } from './order-up/Final.tsx';
 import { HotOrColdTVWrapper, HotOrColdMobileWrapper } from './hot-or-cold/index.tsx';
 import { TeamsOrPodium, teamsPhoneFinal } from '../tv/components/TeamsOrPodium.tsx';
+import { PowderKegTVWrapper, PowderKegMobileWrapper } from './powder-keg/index.tsx';
 import { SleepingVillageTVWrapper, SleepingVillageMobileWrapper } from './sleeping-village/index.tsx';
 import { SleepingVillageFinal, villagePhoneFinal } from './sleeping-village/Final.tsx';
 
@@ -36,5 +37,6 @@ export const webGameRegistry: Record<string, WebGame> = {
   'last-call': { TV: LastCallTVWrapper, Mobile: LastCallMobileWrapper, ownResult: true, Final: TeamsOrPodium, phoneFinal: teamsPhoneFinal },
   'order-up': { TV: OrderUpTVWrapper, Mobile: OrderUpMobileWrapper, ownResult: true, Final: OrderUpFinal, phoneFinal: orderUpPhoneFinal },
   'hot-or-cold': { TV: HotOrColdTVWrapper, Mobile: HotOrColdMobileWrapper, ownResult: true, Final: TeamsOrPodium, phoneFinal: teamsPhoneFinal },
+  'powder-keg': { TV: PowderKegTVWrapper, Mobile: PowderKegMobileWrapper, ownResult: true, Final: TeamsOrPodium, phoneFinal: teamsPhoneFinal },
   'sleeping-village': { TV: SleepingVillageTVWrapper, Mobile: SleepingVillageMobileWrapper, ownResult: true, Final: SleepingVillageFinal, phoneFinal: villagePhoneFinal },
 };

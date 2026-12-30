@@ -13,7 +13,10 @@ import type { OrderUpPublicState } from '../types/order-up.ts';
 import type { HotOrColdPublicState } from '../types/hot-or-cold.ts';
 import { REVEAL } from '../games/hot-or-cold/reveal.ts';
 import type { ThreeCluesPublicState } from '../types/three-clues.ts';
-import { TEAMS } from '../types/three-clues.ts';
+import { bestTeam, teamAt, TEAMS } from '../theme/teams.ts';
+import type { TeamScores } from '../theme/teams.ts';
+import { MODULE_NAMES } from '@tv-party-games/shared';
+import type { PowderKegPublicState } from '@tv-party-games/shared';
 import type { SleepingVillagePublicState } from '../types/sleeping-village.ts';
 import { hourOf, narrate } from '../games/sleeping-village/narration.ts';
 import { cue, LINES, pick } from './caneco.ts';
@@ -39,7 +42,7 @@ function score(s: RoomStore): void {
     return playSong('show', (s.gameState.publicState as ThreeCluesPublicState).subPhase === 'live' ? 0.4 : 0.8);
   }
   // Clues get argued about, and orders get shouted
-  if (s.room?.phase === 'playing' && (s.gameState?.gameId === 'hot-or-cold' || s.gameState?.gameId === 'order-up')) return playSong(themeFor(s.gameState.gameId).song, 0.55);
+  if (s.room?.phase === 'playing' && (s.gameState?.gameId === 'hot-or-cold' || s.gameState?.gameId === 'order-up' || s.gameState?.gameId === 'powder-keg')) return playSong(themeFor(s.gameState.gameId).song, 0.55);
   // By day people need to hear each other
   switch (village && hourOf(village)) {
     case 'night': return playSong('night', 0.9);
@@ -62,14 +65,14 @@ function sideWon(s: RoomStore): string | null {
     const before = over.record?.previous ?? 0;
     return before && a!.score > before ? 'Novo recorde da noite! Vocês estão contratados.' : `${a!.served} clientes servidos. Bom trabalho, equipe!`;
   }
-  if (over && ['three-clues', 'napkin-draw', 'last-call', 'hot-or-cold'].includes(over.gameId)) {
-    const { teams } = over.publicState as Pick<ThreeCluesPublicState, 'teams'>;
+  if (over && ['three-clues', 'napkin-draw', 'last-call', 'hot-or-cold', 'powder-keg'].includes(over.gameId)) {
+    const { teams } = over.publicState as { teams: TeamScores | null };
     if (!teams) {
       const champs = over.players.filter((p) => p.score === over.players[0]!.score);
       return champs.length === 1 ? null : champs.length === 2 ? `${champs[0]!.name} e ${champs[1]!.name} dividem a taça!` : 'Empate no topo! Haja taça.';
     }
-    const [a, b] = teams;
-    return a.score === b.score ? 'Empate! Ninguém paga a conta sozinho.' : `Uma rodada para o ${TEAMS[a.score > b.score ? 0 : 1].name}!`;
+    const best = bestTeam(teams);
+    return best === null ? 'Empate! Ninguém paga a conta sozinho.' : `Uma rodada para o ${teamAt(best).name}!`;
   }
   if (over?.gameId === 'sleeping-village') {
     return { village: 'A aldeia pode dormir em paz.', wolves: 'Auuuu! Que noite!', fool: 'Enganou todo mundo. Que bobo?' }[(over.publicState as SleepingVillagePublicState).winner ?? 'village'];
@@ -223,6 +226,30 @@ function react(s: RoomStore, prev: RoomStore): void {
         else if (a.bars.some((x, i) => (x.toast?.readyIds.length ?? 0) > (b.bars[i]?.toast?.readyIds.length ?? 0))) sfx.clink();
         else if (Math.ceil(a.timeLeftMs / 10_000) < Math.ceil(b.timeLeftMs / 10_000) && a.bars.some((x) => x.orders.length > 2)) cue('pointing', a.mode === 'together' ? pick(LINES.busy) : null, 2500);
       }
+      break;
+    }
+    case 'powder-keg': {
+      const a = now.publicState as PowderKegPublicState;
+      const b = fresh ? null : (was.publicState as PowderKegPublicState);
+      if (ended) break;
+      if (a.subPhase !== b?.subPhase && a.subPhase !== 'end') {
+        if (a.subPhase === 'teams') { sfx.reveal(); cue('presenting', 'Times sorteados. Sem choro!', 6000); }
+        else if (a.subPhase === 'intro') { sfx.turn(); cue('pointing_talking', a.round === 1 ? 'Um barril para cada time. Não fui eu!' : pick(LINES.newKeg), 6000); }
+        else { sfx.fuse(); cue('surprise', 'O pavio está aceso!', 2500); }
+      }
+      const since = b?.news[b.news.length - 1]?.n ?? 0;
+      for (const { n, team, kind, module } of a.news) {
+        if (n <= since) continue;
+        const who = teamAt(team).short;
+        if (kind === 'solved') { sfx.ding(a.teams[team]!.done); cue('thumbs_up', `${who}: ${MODULE_NAMES[module!]} fora!`, 2500); }
+        else if (kind === 'error') { sfx.wrong(); cue('oops', a.teams[team]!.errors === 2 ? `${who}: última chance!` : pick(LINES.kegError), 3000); }
+        else if (kind === 'boom') { sfx.boom(); cue('surprise', pick(LINES.boom), 4500); }
+        else setTimeout(sfx.correct, 350);
+      }
+      if (a.subPhase === 'end' && b?.subPhase === 'live') setTimeout(() => {
+        if (a.winner !== null) sfx.whistle(); else sfx.lose();
+        cue(a.winner === null ? 'sad' : 'woohoo', a.winner === null ? 'Quem vai pagar essa reforma?' : pick(LINES.disarmed), 5000);
+      }, 1200);
       break;
     }
     case 'sleeping-village': {

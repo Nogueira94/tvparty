@@ -36,6 +36,9 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
     origin: CLIENT_ORIGIN,
     methods: ['GET', 'POST'],
   },
+  // A phone that loses Wi-Fi says nothing: notice it within 12 s, not the default 45 s
+  pingInterval: 4_000,
+  pingTimeout: 8_000,
   connectionStateRecovery: {
     maxDisconnectionDuration: 2 * 60 * 1000, // 2 min
     skipMiddlewares: true,

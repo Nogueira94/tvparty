@@ -31,6 +31,7 @@ export interface GameInfo {
   tags: string[];
   roundOptions?: number[]; // selectable round counts shown in library UI
   evenPlayers?: boolean;   // played in pairs: refuses to start with an odd number
+  playerCounts?: number[]; // only these numbers of players, when it is not a plain range
 }
 
 /** A little trophy at the end, besides who won. */

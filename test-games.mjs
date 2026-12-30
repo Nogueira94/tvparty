@@ -8,6 +8,7 @@
  * the longest game timers).
  */
 import { createRequire } from 'node:module';
+import { answer, join } from './apps/server/test/keg-solver.mjs';
 const { io } = createRequire(new URL('./apps/web/package.json', import.meta.url))('socket.io-client');
 
 const SERVER = process.env.SERVER_URL ?? 'http://localhost:3001';
@@ -90,6 +91,30 @@ function solve(c) {
     case 'fill': return c.line; case 'toast': return 0; case 'fly': return c.hits; case 'bottle': return c.count; case 'odd_one': return c.odd; case 'boss_says': return c.who === 'caneco'; case 'hands_off': return false;
     case 'bill': return c.options.indexOf(c.terms.reduce((a, b) => a + b, 0)); default: return c.spots.length;
   }
+}
+
+// ── Powder Keg: a team that only knows what its phones show ──
+const crew = (t, k) => { const { barrelId, manualIds } = t.tv.pub.teams[k], at = (id) => t.players.find((p) => p.id === id); return { hands: at(barrelId), readers: manualIds.map(at) }; };
+const page = (readers, kind) => { const all = readers.map((p) => p.priv.pages.find((x) => x.kind === kind)); return all.length > 1 ? join(...all) : all[0]; };
+const lit = (t, round, ms = 20_000) => t.tv.until(`round ${round} live`, () => t.tv.pub.round === round && t.tv.pub.subPhase === 'live', ms);
+async function ready(t, k) { const { hands, readers } = crew(t, k); await hands.until('the barrel', () => hands.priv?.modules.length); for (const r of readers) await r.until('the manual', () => r.priv?.pages.length); return { hands, readers }; }
+/** Does what the manual says with one module, or with all of them. */
+async function defuse(t, k, only) {
+  const { hands, readers } = await ready(t, k), n = hands.priv.modules.length;
+  for (let i = only ?? 0; i < (only === undefined ? n : only + 1); i++) for (let guard = 0; t.tv.pub.subPhase === 'live' && hands.priv.modules[i] && !hands.priv.modules[i].solved; guard++) {
+    check(guard < 20, 'never solved'); const view = hands.priv.modules[i], was = JSON.stringify(view), what = page(readers, view.kind);
+    if (view.kind !== 'valve') await hands.act('touch', { module: i, at: answer(view, what) });
+    else {
+      await hands.act('hold', { module: i }); await hands.until('the lamp', () => hands.priv.modules[i].lamp !== null); const at = answer(hands.priv.modules[i], what);
+      await sleep(1000 + (at - 1) * 1200 + 500); await hands.act('release', { module: i, at });
+    }
+    await hands.until('progress', () => JSON.stringify(hands.priv.modules[i] ?? null) !== was);
+  }
+}
+/** Touches something that is surely wrong. */
+async function blunder(t, k) {
+  const { hands, readers } = await ready(t, k), i = hands.priv.modules.findIndex((m) => !m.solved && m.kind !== 'valve'), view = hands.priv.modules[i], right = answer(view, page(readers, view.kind)), used = view.open ?? view.pressed ?? [];
+  const before = t.tv.pub.teams[k].errors; await hands.act('touch', { module: i, at: [0, 1, 2, 3].find((x) => x !== right && !used.includes(x)) }); await t.tv.until('the mistake', () => t.tv.pub.teams[k].errors === before + 1); await sleep(750);
 }
 
 const tests = {
@@ -644,6 +669,42 @@ const tests = {
     same(t.tv.pub.winner, 'village', 'winner');
     await t.tv.until('results', () => t.tv.results, 12000);
     for (const p of all) same(t.tv.results.phaseScores[p.id], ['wolf', 'fool'].includes(p.role) ? 0 : 1000, `${p.role} points`);
+  },
+
+  async 'powder-keg: a match in pairs, and nobody sees too much'() {
+    const t = await table('powder-keg', 4); await start(t, { rounds: 1, settings: { powderKegFuseMs: 120_000 } });
+    same([t.tv.pub.subPhase, t.tv.pub.mode, t.tv.pub.totalRounds, t.tv.pub.teams.map((x) => x.ids.length)], ['teams', 'pairs', 2, [2, 2]], 'two pairs, two rounds');
+    const [a, b] = t.tv.pub.teams.map((x) => x.ids), held = [];
+    await lit(t, 1); same([t.tv.pub.kinds.length, t.tv.pub.fuseMs], [3, 120_000], 'three modules, two minutes');
+    const { hands, readers: [reader] } = await ready(t, 0); held.push(hands.id);
+    await reader.act('touch', { module: 0, at: 0 }); await hands.act('touch', { module: 99, at: 0 }); await hands.act('touch', { module: 0, at: 'x' }); await hands.act('release', { module: 1, at: 3 }); await sleep(200); same([t.tv.pub.teams[0].errors, t.tv.pub.teams[0].done], [0, 0], 'only the hands on the barrel, only real buttons');
+    await blunder(t, 1); same([t.tv.pub.teams[1].errors, t.tv.pub.teams[1].speed, t.tv.pub.news.at(-1).kind], [1, 1.3, 'error'], 'the fuse burns faster');
+    const other = crew(t, 1), k = other.hands.priv.modules.findIndex((m) => m.kind !== 'valve'); await defuse(t, 1, k); await t.tv.until('one done', () => t.tv.pub.teams[1].done === 1);
+    await defuse(t, 0); await t.tv.until('results', () => t.tv.results, 9000);
+    same([t.tv.pub.winner, t.tv.pub.wonBy, t.tv.pub.teams.map((x) => x.gained)], [0, 'disarmed', [80, 10]], 'first to disarm'); for (const id of [...a, ...b]) same(t.tv.results.phaseScores[id], a.includes(id) ? 80 : 10, 'everybody in the pair');
+    await next(t); await lit(t, 2); const second = await ready(t, 0); held.push(second.hands.id); same(new Set(held).size, 2, 'they swap places'); same(t.tv.pub.kinds.length, 4, 'one more module');
+    for (let i = 0; i < 3; i++) await blunder(t, 1); await t.tv.until('boom', () => t.tv.pub.teams[1].state === 'boom'); same([t.tv.pub.winner, t.tv.pub.wonBy], [0, 'standing'], 'last one in one piece');
+    await t.tv.until('results again', () => t.tv.results, 9000); await next(t); await t.tv.until('over', () => t.tv.over); same(t.tv.over.players.filter((p) => p.wins).map((p) => p.id).sort(), [...a].sort(), 'a trophy each'); check(t.tv.over.awards.some((x) => x.title === 'Pavio Curto'), 'and the clumsy one is remembered');
+    for (const p of t.players) for (const { data } of p.log.filter((l) => l.event === 'game:private')) { const s = data.privateState ?? data.state ?? data; if (s?.role === 'barrel') check(!s.pages.length, 'no manual at the barrel'); if (s?.role === 'manual') check(!s.modules.length, 'no barrel with the manual'); }
+    for (const c of [t.tv, ...t.players]) for (const key of ['modules', 'manual', 'pages']) check(!leaks(c, key), `${key} stay off the public state`);
+  },
+
+  async 'powder-keg: three trios, half a manual each, and somebody loses signal'() {
+    const t = await table('powder-keg', 9); await start(t, { rounds: 1 }); same([t.tv.pub.mode, t.tv.pub.totalRounds, t.tv.pub.teams.map((x) => x.ids.length)], ['trios', 3, [3, 3, 3]], 'three trios'); await lit(t, 1);
+    for (let k = 0; k < 3; k++) { const { hands, readers } = await ready(t, k); same([hands.priv.role, readers.map((r) => [r.priv.role, r.priv.half.part])], ['barrel', [['manual', 1], ['manual', 2]]], 'half each'); same(readers.map((r) => r.priv.half.otherId), readers.map((r) => r.id).reverse(), 'and they know who has the rest'); }
+    for (let i = 0; i < 3; i++) await blunder(t, 1); await t.tv.until('boom', () => t.tv.pub.teams[1].state === 'boom'); same(t.tv.pub.subPhase, 'live', 'the other two go on');
+    const { readers: [stays, leaves] } = crew(t, 0); leaves.drop(); await t.tv.until('the fuse waits', () => t.tv.pub.teams[0].waiting); const left = t.tv.pub.teams[0].leftMs; same(t.tv.pub.teams[2].waiting, false, 'only theirs');
+    await stays.until('the whole manual', () => stays.priv.half === null && stays.priv.pages.length, 12_000); await t.tv.until('it burns again', () => !t.tv.pub.teams[0].waiting); check(left - t.tv.pub.teams[0].leftMs < 1500, 'no time lost'); await defuse(t, 0, 0);
+    const back = new Client('back'); check((await back.ask('room:reconnect', { code: t.code, playerId: leaves.id })).ok, 'returns'); t.players[t.players.indexOf(leaves)] = back; await back.until('half again', () => back.priv?.half?.part === 2 && back.priv.pages.length); await stays.until('half again', () => stays.priv.half?.part === 1);
+    await defuse(t, 2); await t.tv.until('results', () => t.tv.results, 9000); same([t.tv.pub.winner, t.tv.pub.teams.map((x) => x.gained)], [2, [10, 0, 80]], 'the third team wins');
+  },
+
+  async 'powder-keg: only even teams'() {
+    const t = await table('powder-keg', 3), go = (powderKegTeams) => t.tv.ask('host:start-game', { settings: powderKegTeams ? { powderKegTeams } : {} }), more = async (n) => { while (t.players.length < n) t.players.push(await seat(t.code, `P${t.players.length + 1}`, t.players.length)); };
+    check(!(await go()).ok, 'three are too few'); await more(4); check(!(await go('trios')).ok, 'no trios with four');
+    await more(5); const five = await go(); check(!five.ok && /duplas.*4 ou 6/.test(five.error), `five: ${five.error}`); await more(7); check(!(await go()).ok && !(await go('pairs')).ok, 'seven'); await more(8); const eight = await go(); check(!eight.ok && /trios.*6 ou 9/.test(eight.error), `eight: ${eight.error}`);
+    await more(9); check(!(await go('pairs')).ok, 'nine are too many for pairs'); await more(10); check(!(await go()).ok, 'ten are too many');
+    for (const [mode, sizes] of [['pairs', [2, 2, 2]], ['trios', [3, 3]]]) { const six = await table('powder-keg', 6); await start(six, { settings: { powderKegTeams: mode } }); same(six.tv.pub.teams.map((x) => x.ids.length), sizes, `six in ${mode}`); }
   },
 
   async 'sleeping-village: the fool wins by dying'() {

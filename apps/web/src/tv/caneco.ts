@@ -45,5 +45,9 @@ export const LINES = {
   clean: ['Ninguém? Vou apertar o ritmo.', 'Mesa afiada, hein?'],
   busy: ['Fala mais alto!', 'Quem tem o botão?', 'O cliente está olhando feio!', 'Escutem a mesa!'],
   walkout: ['Lá se foi um cliente.', 'Assim não pago as contas!', 'Mais um que não volta.'],
+  newKeg: ['Outro barril? E o manual mudou!', 'Trocou tudo de novo. Boa sorte!', 'Quem mexia agora lê. Quem lia, mexe.'],
+  kegError: ['Que barulho foi esse?', 'O pavio não gostou.', 'Era esse mesmo?', 'Eu ficaria longe.'],
+  boom: ['Meu balcão!', 'Acabei de limpar isso!', 'Lá se foi o teto.'],
+  disarmed: ['O bar está salvo!', 'Que mãos firmes!', 'Nem suaram.'],
   win: ['Uma salva de palmas para {n}!', '{n} manda no bar hoje!', 'Uma rodada para {n}!'],
 } as const;

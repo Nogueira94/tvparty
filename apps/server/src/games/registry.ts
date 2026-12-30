@@ -8,6 +8,7 @@ import { napkinDrawDefinition } from './napkin-draw/definition.js';
 import { lastCallDefinition } from './last-call/definition.js';
 import { orderUpDefinition } from './order-up/definition.js';
 import { hotOrColdDefinition } from './hot-or-cold/definition.js';
+import { powderKegDefinition } from './powder-keg/definition.js';
 import { sleepingVillageDefinition } from './sleeping-village/definition.js';
 
 const games: GameDefinition[] = [
@@ -20,6 +21,7 @@ const games: GameDefinition[] = [
   lastCallDefinition as GameDefinition,
   orderUpDefinition as GameDefinition,
   hotOrColdDefinition as GameDefinition,
+  powderKegDefinition as GameDefinition,
   sleepingVillageDefinition as GameDefinition,
 ];
 

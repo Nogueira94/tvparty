@@ -15,7 +15,7 @@ export interface Song {
   drums: string;
 }
 
-export type SongName = 'lobby' | 'quiz' | 'puzzle' | 'mystery' | 'show' | 'night' | 'day' | 'sprint' | 'baiao';
+export type SongName = 'lobby' | 'quiz' | 'puzzle' | 'mystery' | 'show' | 'night' | 'day' | 'sprint' | 'baiao' | 'fuse';
 
 export const SONGS: Record<SongName, Song> = {
   // Friendly bar shuffle, C – Am – Dm – G
@@ -110,6 +110,18 @@ export const SONGS: Record<SongName, Song> = {
         'G4 . B4 . D5 . . D5 E5 . D5 . B4 . . . | F5 . E5 . C5 . . C5 D5 . C5 . A4 . . . | E5 . . E5 D5 . C5 . E5 . G5 . E5 . . . | D5 . C5 . B4 . A4 . G4 . . . . . . .' },
     ],
     drums: 'k h h k h h s h k h h k h h s o | k h h k h h s h k h h k h h s s',
+  },
+
+  // A lit fuse, D minor: a ticking hat, a tiptoeing bass, and plenty of silence to talk over
+  fuse: {
+    bpm: 126, swing: 0,
+    tracks: [
+      { wave: 'triangle', gain: 0.34, length: 1.2, notes:
+        'D2 . . D2 . . F2 . D2 . . . A2 . G#2 . | D2 . . D2 . . F2 . G2 . . . F2 . E2 . | A#1 . . A#1 . . D2 . A#1 . . . F2 . E2 . | A1 . . A1 . . C#2 . E2 . . . C#2 . A1 .' },
+      { wave: 'square', gain: 0.035, length: 0.6, notes:
+        '. . . . D5 . . . . . . . D5 . . . | . . . . D5 . . . . . . . F5 . E5 . | . . . . D5 . . . . . . . D5 . . . | . . . . C#5 . . . . . E5 . . . G5 .' },
+    ],
+    drums: 'k . h . h . h . k . h . h . h h | k . h . h . h . k . h . s . h h',
   },
 
   // The village asleep: long low notes, an owl now and then. Leaves room for the narrator

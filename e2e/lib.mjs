@@ -10,8 +10,8 @@ export const DEV = process.env.DEV_URL ?? 'http://localhost:5173';   // Vite: al
 const SHOTS = new URL('./screenshots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
-export const FACES = ['Chef', 'Ninja', 'Rei', 'Unicórnio', 'Pirata', 'Dragão', 'Barman', 'Fantasma'];
-export const NAMES = ['Ana', 'Rui', 'Zé', 'Matilde', 'Tomás', 'Inês', 'Bruno', 'Carlota'];
+export const FACES = ['Chef', 'Ninja', 'Rei', 'Unicórnio', 'Pirata', 'Dragão', 'Barman', 'Fantasma', 'Cogumelo'];
+export const NAMES = ['Ana', 'Rui', 'Zé', 'Matilde', 'Tomás', 'Inês', 'Bruno', 'Carlota', 'Davi'];
 const errors = [];
 let browser;
 let passed = 0;

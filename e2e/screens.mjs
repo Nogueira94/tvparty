@@ -8,7 +8,7 @@ const [w, h] = size.split('x').map(Number);
 const FACES = ['beer', 'pizza', 'rocket', 'star', 'ghost', 'crown', 'fire', 'lightning', 'diamond', 'skull', 'rainbow', 'mushroom'];
 const LONG = ['Ana', 'Wanderley Mesqui', 'Zé', 'Maria Fernanda S', 'Tomás'];
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: LONG[i % 5], avatarId: FACES[i % 12], score: (n - i) * 437, connected: i !== 2, isHost: false, wins: i % 3, joinedAt: i }));
-const NAMES = { 'quiz-battle': 'Quiz Battle', profile: 'Perfil', 'code-breaker': 'Mega Senha', detective: 'Detetive', 'three-clues': '3 Pistas', 'napkin-draw': 'Guardanapo', 'last-call': 'Saideira', 'order-up': 'Sai um Chope!', 'hot-or-cold': 'Tá Quente, Tá Frio', 'sleeping-village': 'Aldeia Dorme' };
+const NAMES = { 'quiz-battle': 'Quiz Battle', profile: 'Perfil', 'code-breaker': 'Mega Senha', detective: 'Detetive', 'three-clues': '3 Pistas', 'napkin-draw': 'Guardanapo', 'last-call': 'Saideira', 'order-up': 'Sai um Chope!', 'hot-or-cold': 'Tá Quente, Tá Frio', 'powder-keg': 'Barril de Pólvora', 'sleeping-village': 'Aldeia Dorme' };
 
 // ── Extreme states ──
 const quiz = { question: { id: 'q', text: 'Qual destas personalidades brasileiras foi a primeira a presidir a Academia Brasileira de Letras e em que ano?', options: ['Machado de Assis, em 1897', 'José Saramago, em 1998', 'Dióxido de carbono', 'Fernando Pessoa'] }, questionIndex: 9, totalQuestions: 15, timeLeftMs: 4300, totalTimeMs: 20000, answeredIds: ['p0', 'p3'], answeredCount: 2, totalPlayers: 20, revealData: null };
@@ -52,6 +52,25 @@ const orderUp = (n, extra) => ({ subPhase: 'live', mode: 'together', shift: 11, 
 const rivals = (n, extra) => orderUp(n, { mode: 'rivals', shift: 5, totalShifts: 5, bars: [orderUpBar(n, 0, { maxPatience: 11 }), orderUpBar(n, 1, { maxPatience: 11, patience: 2, score: 9990 })], feed: [...gossip, { ...gossip[1], n: 9, bar: 1 }], ...extra });
 const hands = (extra) => ({ order: { id: 4, item: 35, leftMs: 9000, ttl: 12000, changed: true }, buttons: [9, 34, 51, 62], frozenMs: 0, ...extra });
 const toast = { leftMs: 6000, totalMs: 9000, readyIds: ['p0', 'p4', 'p6'] };
+
+// Powder Keg: `crews` teams, everything as long as it gets
+const KINDS = ['hoses', 'taps', 'valve', 'labels', 'lights'];
+const kegs = (n, crews, extra = {}, each = () => ({})) => ({
+  subPhase: 'live', mode: n / crews === 3 ? 'trios' : 'pairs', round: 9, totalRounds: 9, kinds: KINDS, fuseMs: 300000, winner: null, wonBy: null, timeLeftMs: 9000, totalTimeMs: 10000,
+  news: [{ n: 4, team: crews - 1, kind: 'error', module: 'hoses', byId: 'p1' }],
+  teams: Array.from({ length: crews }, (_, t) => { const ids = people(n).filter((_, i) => i % crews === t).map((x) => x.id); return { ids, score: 990 - t * 70, gained: 0, barrelId: ids[0], manualIds: ids.slice(1), done: 4 - t, errors: t, leftMs: 299000 - t * 90000, speed: [1, 1.3, 1.7][t], waiting: false, state: 'lit', ...each(t) }; }), ...extra,
+});
+const kegEnd = (n, crews) => kegs(n, crews, { subPhase: 'end', winner: crews - 1, wonBy: 'disarmed' }, (t) => ({ state: t === crews - 1 ? 'disarmed' : t ? 'lit' : 'boom', gained: t === crews - 1 ? 100 : 20, done: t === crews - 1 ? 5 : 2 }));
+const kegViews = [
+  { kind: 'hoses', solved: false, hoses: [0, 1, 2, 3, 4] }, { kind: 'taps', solved: false, taps: ['Trincando', 'Escurinha', 'Amarguinha', 'Geladinha'], pressure: 9, open: [2] }, { kind: 'valve', solved: false, liquid: 1, lamp: null },
+  { kind: 'labels', solved: false, labels: [0, 3, 12, 14], pressed: [1] }, { kind: 'lights', solved: false, flashes: [0, 1, 2], typed: 0, stage: 3, stages: 4 },
+];
+const kegRules = ['Se não houver mangueira amarela, corte a segunda.', 'Se houver duas ou mais mangueiras vermelhas, corte a última vermelha.', 'Se a primeira for branca, corte a terceira.', 'Se houver só uma mangueira azul, corte a azul.', 'Se a última for verde, corte a primeira.', 'Se nada disso servir, corte a última.'];
+const kegPages = (part) => { const cut = (l) => (part ? l.slice(part === 1 ? 0 : l.length / 2, part === 1 ? l.length / 2 : undefined) : l); return [
+  { kind: 'hoses', rules: cut(kegRules.map((text, i) => ({ n: i + 1, text }))), of: 6 }, { kind: 'taps', names: cut(['Trincando', 'Amarguinha', 'Escura', 'Trincada', 'Geladinha', 'Amarga', 'Escurinha', 'Gelada'].map((name, i) => ({ n: i + 1, name }))), of: 8, below: 5, lowGoesDown: false },
+  { kind: 'valve', rows: cut([[3, 6], [1, 4], [5, 2], [6, 3]].map((at, lamp) => ({ lamp, at }))) }, { kind: 'labels', columns: cut([[0, 5, 9, 12, 3, 14], [1, 4, 8, 13, 2, 6], [7, 10, 11, 15, 0, 1], [14, 2, 5, 13, 6, 9]]) }, { kind: 'lights', rows: cut([[0, 2], [1, 3], [2, 1], [3, 0]].map(([from, to]) => ({ from, to }))) }]; };
+/** This phone with one module in front: the others look finished. */
+const kegHand = (role, kind, extra = {}) => ({ role, modules: role === 'manual' ? [] : kegViews.map((v) => ({ ...v, solved: v.kind !== kind })), pages: role === 'barrel' ? [] : kegPages(extra.half?.part), solved: KINDS.filter((k) => k !== kind), half: null, ...extra });
 
 const ROLES = ['wolf', 'wolf', 'seer', 'fool', 'hunter', 'wolf', ...Array(10).fill('villager')];
 const face = (n) => people(n).map((x, i) => ({ id: x.id, name: x.name, role: ROLES[i] }));
@@ -106,13 +125,21 @@ const common = [
   ['sv-end', 'sleeping-village', 16, village(16, 9, { subPhase: 'end', winner: 'wolves', everyone: face(16) }), me('fool'), { results: true }],
   ['sv-final', 'sleeping-village', 16, village(16, 9, { subPhase: 'end', winner: 'wolves', everyone: face(16) }), me('fool'), { over: true }],
 ];
+common.push(
+  ['pk-teams', 'powder-keg', 9, kegs(9, 3, { subPhase: 'teams' }), { role: null, modules: [], pages: [], solved: [], half: null }], ['pk-intro', 'powder-keg', 9, kegs(9, 3, { subPhase: 'intro', round: 1 }), kegHand('manual', 'hoses', { half: { part: 1, otherId: 'p8' } }), { me: 'p1' }],
+  ['pk-end', 'powder-keg', 9, kegEnd(9, 3), {}, { results: true, wait: 2200 }], ['pk-end-2', 'powder-keg', 4, kegEnd(4, 2), {}, { results: true, wait: 2200 }], ['pk-final', 'powder-keg', 9, kegEnd(9, 3), {}, { over: true, awards, wait: 3600 }],
+);
 const only = tv ? [
+  ['pk-live', 'powder-keg', 9, kegs(9, 3)], ['pk-live-2x3', 'powder-keg', 6, kegs(6, 2)], ['pk-live-2x2', 'powder-keg', 4, kegs(4, 2, {}, (t) => (t ? { waiting: true } : {}))], ['pk-live-3x2', 'powder-keg', 6, kegs(6, 3, {}, (t) => (t === 1 ? { state: 'boom', errors: 3 } : {}))],
+  ['pk-intro-2', 'powder-keg', 4, kegs(4, 2, { subPhase: 'intro' })], ['pk-nobody', 'powder-keg', 9, kegs(9, 3, { subPhase: 'end' }, () => ({ state: 'boom', leftMs: 0 })), {}, { results: true, wait: 2200 }], ['lobby-pk', 'powder-keg', 9, null, {}, { phase: 'library' }], ['lobby-pk-5', 'powder-keg', 5, null, {}, { phase: 'library' }],
   ['detective', 'detective', 10, det], ['detective-end', 'detective', 10, detR], ['detective-result', 'detective', 10, detR, {}, { results: true }],
   ['lobby-3c', 'three-clues', 20, null, {}, { phase: 'library' }], ['lobby-3c-odd', 'three-clues', 6 /* one of them offline */, null, {}, { phase: 'library' }],
   ['lobby-hc', 'hot-or-cold', 20, null, {}, { phase: 'library' }], ['lobby-lc', 'last-call', 20, null, {}, { phase: 'library' }], ['lobby-ou', 'order-up', 20, null, {}, { phase: 'library' }], ['menu', 'last-call', 20, null, {}, { phase: 'library', picker: true }],
   ['lobby-nap', 'napkin-draw', 20, null, {}, { phase: 'library' }], ['nap-gallery', 'napkin-draw', 20, nap(20, napEnd), {}, { over: true, gallery: works, wait: 1600 }], ['nap-gallery-3', 'napkin-draw', 20, nap(20, napEnd), {}, { over: true, gallery: works.slice(0, 3), wait: 1600 }],
   ['podium', 'quiz-battle', 20, quizR, {}, { over: true }], ['code-breaker-final', 'code-breaker', 20, { ...codeBreaker, secretCode: [1, 2, 3, 4] }, {}, { over: true }],
 ] : [
+  ...KINDS.flatMap((k) => [[`pk-barrel-${k}`, 'powder-keg', 9, kegs(9, 3), kegHand('barrel', k)], [`pk-manual-${k}`, 'powder-keg', 4, kegs(4, 2), kegHand('manual', k)], [`pk-half-${k}`, 'powder-keg', 9, kegs(9, 3), kegHand('manual', k, { half: { part: 2, otherId: 'p1' } }), { me: 'p4' }]]),
+  ['pk-both', 'powder-keg', 4, kegs(4, 2, {}, () => ({ waiting: true })), kegHand('both', 'hoses')], ['pk-solved', 'powder-keg', 4, kegs(4, 2), kegHand('barrel', 'none')], ['pk-boom', 'powder-keg', 9, kegs(9, 3, {}, () => ({ state: 'boom', errors: 3 })), kegHand('barrel', 'none')], ['lobby-pk', 'powder-keg', 9, null, {}, { phase: 'library' }],
   ['detective-answers', 'detective', 10, det, { myRole: 'witness', isMyTurnToAnswer: true }], ['detective-chooses', 'detective', 10, { ...det, currentSuspectId: null, subPhase: 'investigation' }, { myRole: 'detective', isMyTurnToAct: true }, { me: 'p0' }],
   ['detective-asks', 'detective', 10, { ...det, subPhase: 'investigation' }, { myRole: 'detective', isMyTurnToAct: true }, { me: 'p0' }], ['final', 'quiz-battle', 20, quizR, {}, { over: true, me: 'p0' }],
   ['3c-chair', 'three-clues', 20, clues(20), { team: 1, part: 'chair' }], ['3c-watching', 'three-clues', 20, clues(20), { team: 0, part: 'rival' }, { me: 'p2' }],
@@ -142,7 +169,7 @@ await L.scenario(`Screens ${mode} ${size}${parts > 1 ? ` (${share})` : ''}`, asy
         gameState: pub && { gameId, round: 1, totalRounds: 10, publicState: pub, participants: players.map((p) => p.id), timeLeftMs: null },
         phaseResults: o.results ? { gameId, round: 1, phaseScores: Object.fromEntries(players.map((p, i) => [p.id, i % 2 ? 0 : 900])), players, publicState: pub } : null,
         drawing: gameId === 'napkin-draw' && pub?.subPhase !== 'choosing' ? { turn: 7, ops: scribble } : null, gallery: o.gallery ?? [], galleryOpen: !!o.gallery, pickerOpen: !!o.picker,
-        availableGames: [...[['quiz-battle', 5, 2, 20], ['profile', 15, 2, 16], ['code-breaker', 5, 1, 20], ['detective', 10, 3, 10], ['last-call', 5, 2, 20], ['order-up', 5, 2, 20], ['hot-or-cold', 10, 3, 20], ['sleeping-village', 20, 5, 16]].map(([id, estimatedMinutes, minPlayers, maxPlayers]) => ({ id, name: NAMES[id], description: '', emoji: '', minPlayers, maxPlayers, estimatedMinutes, totalRounds: 3, tags: [], ...(id === 'last-call' ? { roundOptions: [1, 3, 5] } : id === 'hot-or-cold' ? { roundOptions: [1, 2, 3], totalRounds: 1 } : {}) })), { id: 'napkin-draw', name: 'Guardanapo', description: '', emoji: '', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10, totalRounds: 1, roundOptions: [1, 2, 3], tags: [] }, { id: 'three-clues', name: '3 Pistas', description: '', emoji: '', minPlayers: 4, maxPlayers: 20, evenPlayers: true, estimatedMinutes: 10, totalRounds: 2, roundOptions: [1, 2, 3], tags: [] }],
+        availableGames: [...[['quiz-battle', 5, 2, 20], ['profile', 15, 2, 16], ['code-breaker', 5, 1, 20], ['detective', 10, 3, 10], ['last-call', 5, 2, 20], ['order-up', 5, 2, 20], ['hot-or-cold', 10, 3, 20], ['powder-keg', 10, 4, 9], ['sleeping-village', 20, 5, 16]].map(([id, estimatedMinutes, minPlayers, maxPlayers]) => ({ id, name: NAMES[id], description: '', emoji: '', minPlayers, maxPlayers, estimatedMinutes, totalRounds: 3, tags: [], ...(id === 'powder-keg' ? { roundOptions: [1, 2, 3], totalRounds: 2, playerCounts: [4, 6, 9] } : id === 'last-call' ? { roundOptions: [1, 3, 5] } : id === 'hot-or-cold' ? { roundOptions: [1, 2, 3], totalRounds: 1 } : {}) })), { id: 'napkin-draw', name: 'Guardanapo', description: '', emoji: '', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10, totalRounds: 1, roundOptions: [1, 2, 3], tags: [] }, { id: 'three-clues', name: '3 Pistas', description: '', emoji: '', minPlayers: 4, maxPlayers: 20, evenPlayers: true, estimatedMinutes: 10, totalRounds: 2, roundOptions: [1, 2, 3], tags: [] }],
         gameOver: o.over ? { gameId, players, publicState: pub, ...(o.awards ? { awards: o.awards } : {}), ...(o.record ? { record: o.record } : {}) } : null,
       });
     }, [gameId, NAMES, people(n), pub, priv, o, scribble]);

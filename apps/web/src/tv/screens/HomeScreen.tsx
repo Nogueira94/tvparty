@@ -22,6 +22,7 @@ const MENU: GameInfo[] = [
   { id: 'last-call', name: 'Saideira', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
   { id: 'order-up', name: 'Sai um Chope!', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
   { id: 'hot-or-cold', name: 'Tá Quente, Tá Frio', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10 },
+  { id: 'powder-keg', name: 'Barril de Pólvora', minPlayers: 4, maxPlayers: 9, playerCounts: [4, 6, 9], estimatedMinutes: 10 },
   { id: 'sleeping-village', name: 'Aldeia Dorme', minPlayers: 5, maxPlayers: 16, estimatedMinutes: 20 },
 ].map((g) => ({ ...g, description: '', emoji: '', totalRounds: 1, tags: [] }));
 
@@ -76,7 +77,7 @@ export default function HomeScreen({ step, setStep }: { step: 'title' | 'menu'; 
         <h1 className="font-display text-6xl">O que vai ser hoje?</h1>
       </div>
       <GamePicker games={MENU} onPick={pickGame} busy={busy || !online} />
-      <CanecoStroll size={15} bottom={8} />
+      <CanecoStroll size={13} bottom={8} />
       {error && <p role="alert" className="absolute bottom-3 left-12 text-3xl font-semibold text-foam">{error}</p>}
       {busy && <p className="absolute bottom-3 left-12 text-3xl font-semibold text-foam">Abrindo a sala…</p>}
     </div>

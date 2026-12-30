@@ -10,7 +10,7 @@ export function usePhoneDirector(): void {
     if (s.phaseResults && !prev.phaseResults && s.phaseResults.phaseScores[me] !== undefined) {
       const { gameId, phaseScores } = s.phaseResults;
       if (gameId === 'code-breaker' && !phaseScores[me]) return;
-      if (gameId === 'last-call' || gameId === 'order-up') return; // already told, task by task
+      if (gameId === 'last-call' || gameId === 'order-up' || gameId === 'powder-keg') return; // already told, task by task
       if (phaseScores[me]! > 0) { sfx.correct(); buzz([30, 40, 80]); }
       else if (gameId === 'quiz-battle') { sfx.wrong(); buzz(200); }
     }

@@ -181,6 +181,27 @@ const LOGOS: Record<string, SpriteArt> = {
       '.....FFFFF......',
     ],
   },
+  'powder-keg': {
+    palette: { W: '#B96A35', w: C.wood, L: '#DB9150', I: '#6A6399', i: '#3B3356', T: '#D9A05A', Y: C.beer, F: C.foam, R: C.ember, K: C.ink },
+    rows: [
+      '...........Y.Y..',
+      '............F...',
+      '..........TY.Y..',
+      '.......TTT......',
+      '......T.........',
+      '...wwwwwwwww....',
+      '..wLWWwWWwWWw...',
+      '..IIIIIIIIIIi...',
+      '.wLWWKKKKKWWWw..',
+      '.wLWKRKRKRKWWw..',
+      '.wLWKKRRRKKWWw..',
+      '.wLWKRKRKRKWWw..',
+      '.wLWWKKKKKWWWw..',
+      '..IIIIIIIIIIi...',
+      '..wLWWwWWwWWw...',
+      '...wwwwwwwww....',
+    ],
+  },
   'sleeping-village': {
     palette: { G: '#8F88BE', D: '#6A6399', P: C.rose, Y: C.beer, K: C.ink, W: C.foam },
     rows: [
@@ -357,6 +378,13 @@ export function Cap({ color, size }: { color: number | null; size: number }) {
 // ─── Icons (one colour, follow the text) ──────────────────────────────────────
 
 const ICONS = {
+  hoses: ['X...X...X', 'X...X...X', 'XX..X..XX', '.X..X..X.', '.X..X..X.', '.XX.X.XX.', '..X.X.X..', '..X.X.X..', '..X.X.X..'],
+  taps: ['..XXXX...', '...XX....', '...XX....', 'XXXXXXX..', 'XXXXXXXX.', 'XXXXXXXXX', '......XXX', '.........', '.......X.'],
+  valve: ['..XXXXX..', '.X..X..X.', 'X...X...X', 'X...X...X', 'XXXXXXXXX', 'X...X...X', 'X...X...X', '.X..X..X.', '..XXXXX..'],
+  labels: ['XXXXXX...', 'X....XX..', 'X.XX.X.X.', 'X.XX.X..X', 'X....X..X', 'X.XX.X..X', 'X....X.X.', 'X....XX..', 'XXXXXX...'],
+  lights: ['...XXX...', '..XXXXX..', '.XXXXXXX.', '.XX.X.XX.', '.XXX.XXX.', '..XXXXX..', '...XXX...', '...XXX...', '....X....'],
+  book: ['XXXX.XXXX', 'X..X.X..X', 'X..XXX..X', 'X...X...X', 'X...X...X', 'X...X...X', 'X...X...X', 'XXXXXXXXX', '....X....'],
+  keg: ['...XXX.X.', '..X...X..', '.XXXXXX..', 'X.X..X.X.', 'XXXXXXXX.', 'X.X..X.X.', 'XXXXXXXX.', 'X.X..X.X.', '.XXXXXX..'],
   frio: ['...X.X...', 'X...X...X', '.X.XXX.X.', '..XX.XX..', '.XX.X.XX.', '..XX.XX..', '.X.XXX.X.', 'X...X...X', '...X.X...'],
   fire: ['....X....', '....XX...', '...XXX...', '.X.XXXX..', '.XXXXXXX.', 'XXXXXXXXX', 'XXX.XX.XX', 'XX...X.XX', '.XX...XX.'],
   heart: ['.XX...XX.', 'XXXX.XXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'],

@@ -53,8 +53,10 @@ export default function LobbyScreen() {
   const odd = !!game?.evenPlayers && here % 2 === 1;
   const inTeams = [settings.napkinDrawMode, settings.hotOrColdMode, settings.lastCallMode].includes('group') || settings.orderUpMode === 'rivals';
   const fewForTeams = inTeams && here < 4;
+  const kegTeams = settings.powderKegTeams ?? (here > 6 ? 'trios' : 'pairs');
+  const wrongCount = game?.id === 'powder-keg' ? kegCount(here, kegTeams) : null;
   const record = game && room.records?.[game.id];
-  const canStart = !!game && missing === 0 && !tooMany && !odd && !fewForTeams;
+  const canStart = !!game && missing === 0 && !tooMany && !odd && !fewForTeams && !wrongCount;
 
   useEffect(() => {
     if (here > 0) return;
@@ -79,9 +81,9 @@ export default function LobbyScreen() {
       : missing > 0 ? (here === 0 ? `Esperando jogadores (mínimo ${game!.minPlayers})` : `Falta${missing > 1 ? 'm' : ''} ${missing} jogador${missing > 1 ? 'es' : ''}`)
       : odd ? `${here} jogadores: falta 1 para fechar as duplas`
       : fewForTeams ? `${here} jogadores: ${settings.orderUpMode === 'rivals' ? 'com dois bares' : 'em grupo'}, falta${here < 3 ? 'm' : ''} mais ${4 - here}`
-      : `${here} jogador${here === 1 ? '' : 'es'} no balcão`);
+      : wrongCount ?? `${here} jogador${here === 1 ? '' : 'es'} no balcão`);
   const minutes = game?.id === 'three-clues' ? cluesMinutes(here, rounds, settings) : game?.id === 'napkin-draw' ? drawingMinutes(here, rounds, settings)
-    : game?.id === 'hot-or-cold' ? thermoMinutes(here, rounds, settings) : game?.id === 'last-call' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'order-up' ? barMinutes(settings) : game?.estimatedMinutes;
+    : game?.id === 'hot-or-cold' ? thermoMinutes(here, rounds, settings) : game?.id === 'last-call' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'order-up' ? barMinutes(settings) : game?.id === 'powder-keg' ? kegMinutes(rounds, kegTeams, settings) : game?.estimatedMinutes;
 
   return (
     <div className="absolute inset-0">
@@ -129,7 +131,7 @@ export default function LobbyScreen() {
             </ol>
           )}
 
-          {game && <Options game={game} rounds={rounds} setRounds={setRounds} settings={settings} setSettings={setSettings} />}
+          {game && <Options game={game} here={here} rounds={rounds} setRounds={setRounds} settings={settings} setSettings={setSettings} />}
         </section>
       </div>
 
@@ -190,8 +192,21 @@ function lastRoundMinutes(here: number, rounds: number, s: GameSettings): number
 
 const barMinutes = (s: GameSettings): number => (s.orderUpMode === 'rivals' ? 4 : { calm: 6, normal: 5, fire: 3 }[s.orderUpPace ?? 'normal']);
 
-function Options({ game, rounds, setRounds, settings, setSettings }: {
-  game: GameInfo; rounds: number; setRounds: (n: number) => void;
+/** Rounds usually end with some fuse left; then there is the introduction and the score. */
+function kegMinutes(times: number, teams: 'pairs' | 'trios', s: GameSettings): number {
+  return Math.max(1, Math.round((times * (teams === 'pairs' ? 2 : 3) * ((s.powderKegFuseMs ?? 180_000) * 0.75 + 25_000)) / 60_000));
+}
+
+/** Why these people cannot make even teams, or null. */
+function kegCount(here: number, teams: 'pairs' | 'trios'): string | null {
+  const counts = teams === 'pairs' ? [4, 6] : [6, 9], who = `${here} jogadores: em ${teams === 'pairs' ? 'duplas' : 'trios'}`;
+  if (here < 4 || counts.includes(here)) return null;
+  const more = counts.find((n) => n > here);
+  return more ? `${who}, falta${more - here > 1 ? 'm' : ''} ${more - here} para ${more}` : `${who}, são no máximo ${counts[1]}`;
+}
+
+function Options({ game, here, rounds, setRounds, settings, setSettings }: {
+  game: GameInfo; here: number; rounds: number; setRounds: (n: number) => void;
   settings: GameSettings; setSettings: (s: GameSettings) => void;
 }) {
   const mode = settings.profileGuessMode ?? 'unlimited';
@@ -202,7 +217,8 @@ function Options({ game, rounds, setRounds, settings, setSettings }: {
       {game.id === 'hot-or-cold' && <ThermoOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
       {game.id === 'last-call' && <LastRoundOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
       {game.id === 'order-up' && <BarOptions settings={settings} setSettings={setSettings} />}
-      {game.roundOptions && !['three-clues', 'napkin-draw', 'hot-or-cold', 'last-call'].includes(game.id) && (
+      {game.id === 'powder-keg' && <KegOptions here={here} times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
+      {game.roundOptions && !['three-clues', 'napkin-draw', 'hot-or-cold', 'last-call', 'powder-keg'].includes(game.id) && (
         <Row label={game.id === 'quiz-battle' ? 'Perguntas' : 'Rodadas'}>
           {game.roundOptions.map((n) => <Chip key={n} on={rounds === n} onClick={() => setRounds(n)}>{n}</Chip>)}
         </Row>
@@ -308,6 +324,20 @@ function LastRoundOptions({ times, setTimes, settings, setSettings }: OptionProp
       </Row>
       <Row label="Chopes por pessoa">{[2, 3, 5].map((n) => <Chip key={n} on={lastCallLives === n} onClick={() => setSettings({ ...settings, lastCallLives: n })}>{n}</Chip>)}</Row>
       <Row label="Rodadas">{[1, 3, 5].map((n) => <Chip key={n} on={times === n} onClick={() => setTimes(n)}>{n}</Chip>)}</Row>
+    </>
+  );
+}
+
+function KegOptions({ here, times, setTimes, settings, setSettings }: OptionProps & { here: number }) {
+  const { powderKegTeams = here > 6 ? 'trios' : 'pairs', powderKegFuseMs = 180_000 } = settings;
+  return (
+    <>
+      <Row label="Modo">
+        <Chip on={powderKegTeams === 'pairs'} onClick={() => setSettings({ ...settings, powderKegTeams: 'pairs' })}>Duplas (4 ou 6)</Chip>
+        <Chip on={powderKegTeams === 'trios'} onClick={() => setSettings({ ...settings, powderKegTeams: 'trios' })}>Trios (6 ou 9)</Chip>
+      </Row>
+      <Row label="Pavio">{[2, 3, 4].map((m) => <Chip key={m} on={powderKegFuseMs === m * 60_000} onClick={() => setSettings({ ...settings, powderKegFuseMs: m * 60_000 })}>{m} min</Chip>)}</Row>
+      <Row label="Cada um no barril">{[1, 2, 3].map((n) => <Chip key={n} on={times === n} onClick={() => setTimes(n)}>{n}x</Chip>)}</Row>
     </>
   );
 }

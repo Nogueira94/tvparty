@@ -32,6 +32,7 @@ Restart `pnpm dev` after changing `tailwind.config.ts`: a Vite that is already o
 | Saideira | `last-call` | 2–20 (4 in teams) | Tasks of a few seconds on the phone. A miss or coming last costs a beer; whoever runs dry becomes a pest and gets in the way. Individual or teams |
 | Sai um Chope! | `order-up` | 2–20 (4 with two bars) | The order is on your phone and the button is on somebody else's: shout! All together for the record of the night, or two bars |
 | Tá Quente, Tá Frio | `hot-or-cold` | 3–20 (4 in teams) | One person sees the secret target and gives a clue; the table marks it on a thermometer. Individual or teams |
+| Barril de Pólvora | `powder-keg` | 4, 6 or 9 | In pairs or trios: one phone shows a barrel about to blow up, the others have the manual. Talk, and disarm it before the other teams |
 | Detetive | `detective` | 3–10 | A detective, a culprit and yes-or-no questions |
 | Aldeia Dorme | `sleeping-village` | 5–16 | The TV narrates, the wolves attack at night and the village votes by day |
 
@@ -73,9 +74,9 @@ It needs Edge, Chrome or Playwright's Chromium installed (`BROWSER_CHANNEL` pick
 
 ```bash
 pnpm typecheck
-pnpm test:unit        # rules of the six newest games, with hundreds of random matches
+pnpm test:unit        # rules of the seven newest games, with hundreds of random matches
 pnpm test             # protocol; needs a running server (SERVER_URL changes the address)
-pnpm test:e2e         # browser; needs pnpm dev running (BASE_URL and DEV_URL change the addresses)
+BASE_URL=http://localhost:5173 pnpm test:e2e   # browser; needs pnpm dev running
 ```
 
 Screenshots are saved in `e2e/screenshots`. `CPU_SLOWDOWN=4 pnpm test:e2e` plays as if on a machine four times slower, which helps to find tests that only pass on fast computers.
