@@ -119,23 +119,23 @@ export interface ServerToClientEvents {
 // ─── Game settings ────────────────────────────────────────────────────────────
 
 export interface GameSettings {
-  perfilGuessMode?: 'unlimited' | 'one_per_tip' | 'limited';
-  perfilGuessLimit?: number; // used when perfilGuessMode === 'limited' (default 5)
+  profileGuessMode?: 'unlimited' | 'one_per_tip' | 'limited';
+  profileGuessLimit?: number; // used when profileGuessMode === 'limited' (default 5)
   quizTimeLimitMs?: number;  // ms per question (default 20_000)
-  pistasMode?: 'grupo' | 'individual'; // 3 Pistas: two teams (default) or everybody for themselves
-  pistasWords?: number;      // words to get per turn: 5, 10 (default) or 15
-  pistasTurnMs?: number;     // ms per turn: 45_000, 60_000 (default) or 90_000
-  pistasSkips?: number;      // skips per turn: 1, 3 (default) or 5
-  guardanapoMode?: 'individual' | 'grupo'; // everybody for themselves (default) or two teams
-  guardanapoTurnMs?: number; // ms to draw: 60_000, 90_000 (default) or 120_000
-  guardanapoCategory?: string; // one category id; all mixed when absent
-  quenteMode?: 'individual' | 'grupo'; // Tá Quente, Tá Frio
-  quenteGuessMs?: number;    // ms to guess: 20_000, 30_000 (default) or 45_000
-  saideiraMode?: 'individual' | 'grupo';
-  saideiraLives?: number;    // 2, 3 (default) or 5
-  chopeMode?: 'junto' | 'rivais'; // Sai um Chope!: one bar (default) or two
-  chopePace?: 'calmo' | 'normal' | 'fogo';
-  aldeiaDebateMs?: number;   // ms per debate: 60_000, 120_000 (default) or 180_000
+  cluesMode?: 'group' | 'individual'; // Three Clues: two teams (default) or everybody for themselves
+  cluesWords?: number;      // words to get per turn: 5, 10 (default) or 15
+  cluesTurnMs?: number;     // ms per turn: 45_000, 60_000 (default) or 90_000
+  cluesSkips?: number;      // skips per turn: 1, 3 (default) or 5
+  napkinDrawMode?: 'individual' | 'group'; // everybody for themselves (default) or two teams
+  napkinDrawTurnMs?: number; // ms to draw: 60_000, 90_000 (default) or 120_000
+  napkinDrawCategory?: string; // one category id; all mixed when absent
+  hotOrColdMode?: 'individual' | 'group'; // Hot or Cold
+  hotOrColdGuessMs?: number;    // ms to guess: 20_000, 30_000 (default) or 45_000
+  lastCallMode?: 'individual' | 'group';
+  lastCallLives?: number;    // 2, 3 (default) or 5
+  orderUpMode?: 'together' | 'rivals'; // Order Up: one bar (default) or two
+  orderUpPace?: 'calm' | 'normal' | 'fire';
+  villageDebateMs?: number;   // ms per debate: 60_000, 120_000 (default) or 180_000
 }
 
 // ─── Callback response shapes ─────────────────────────────────────────────────

@@ -68,7 +68,7 @@ export const quizBattleDefinition: GameDefinition<
     maxPlayers: 20,
     estimatedMinutes: 5,
     totalRounds: DEFAULT_QUESTIONS,
-    tags: ['conhecimento', 'velocidade'],
+    tags: ['trivia', 'speed'],
     roundOptions: [5, 10, 15],
   },
 

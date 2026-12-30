@@ -1,6 +1,6 @@
 /**
- * A esteira completa:  pnpm check
- * Usa portas livres e encerra tudo o que abriu. Não encosta no `pnpm dev`.
+ * The whole pipeline:  pnpm check
+ * Uses free ports and stops everything it started. Never touches `pnpm dev`.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -23,7 +23,7 @@ function launch(cmd, args, { cwd = ROOT, env = {} } = {}) {
   return p;
 }
 
-/** Roda um passo até o fim. `always` mostra a saída mesmo quando passa. */
+/** Runs a step to the end. `always` shows the output even when it passes. */
 async function step(name, cmd, args, opts = {}) {
   const from = Date.now(), p = launch(cmd, args, opts);
   const code = await new Promise((res) => { p.on('close', res); p.on('error', () => res(1)); });
@@ -45,7 +45,7 @@ async function serve(name, url, ...cmd) {
     if (await fetch(url).then((r) => r.ok, () => false)) return;
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error(`${name} não subiu:\n${p.text}`);
+  throw new Error(`${name} did not start:\n${p.text}`);
 }
 
 async function cleanUp() {
@@ -56,34 +56,34 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { void cleanUp().then
 
 async function main() {
   if (!(await every([
-    step('tipos', 'pnpm', ['typecheck']),
-    step('build de produção', 'pnpm', ['build']),
-    step('regras', 'pnpm', ['test:unit']),
+    step('types', 'pnpm', ['typecheck']),
+    step('production build', 'pnpm', ['build']),
+    step('game rules', 'pnpm', ['test:unit']),
   ]))) return false;
 
   const [port, webPort] = [await freePort(), await freePort()];
   const BASE_URL = `http://localhost:${port}`, DEV_URL = `http://localhost:${webPort}`;
-  await serve('servidor de produção', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production' } });
+  await serve('production server', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production' } });
   await serve('Vite', DEV_URL, process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(webPort), '--strictPort'], { cwd: join(ROOT, 'apps/web'), env: { SERVER_URL: BASE_URL, VITE_CACHE_DIR: cache } });
 
-  // A primeira página do Vite é lenta; sozinha, antes que os cenários cheguem todos juntos
-  if (!(await step('aquecer o Vite', process.execPath, ['e2e/aquecer.mjs'], { env: { BASE_URL, DEV_URL } }))) return false;
+  // The first Vite page is slow: loads it alone, before all the scenarios arrive at once
+  if (!(await step('Vite warm-up', process.execPath, ['e2e/warm-up.mjs'], { env: { BASE_URL, DEV_URL } }))) return false;
 
-  const pages = await Promise.all([['/', 200], ['/tv', 200], ['/join', 200], ['/join/ABCD', 200], ['/assets/nada.js', 404], ['/nada', 404]]
+  const pages = await Promise.all([['/', 200], ['/tv', 200], ['/join', 200], ['/join/ABCD', 200], ['/assets/missing.js', 404], ['/missing', 404]]
     .map(async ([path, want]) => ({ path, want, got: (await fetch(BASE_URL + path)).status })));
   const wrong = pages.filter((p) => p.got !== p.want);
-  console.log(`${wrong.length ? '✖' : '✔'} páginas de produção ${wrong.map((p) => `${p.path}: ${p.got}, esperado ${p.want}`).join('; ')}`);
+  console.log(`${wrong.length ? '✖' : '✔'} production pages ${wrong.map((p) => `${p.path}: ${p.got}, expected ${p.want}`).join('; ')}`);
 
   const played = await every([
-    step('protocolo', process.execPath, ['test-games.mjs'], { env: { SERVER_URL: BASE_URL }, always: true }),
-    step('navegador', process.execPath, ['e2e/run.mjs'], { env: { BASE_URL, DEV_URL }, always: true }),
+    step('protocol', process.execPath, ['test-games.mjs'], { env: { SERVER_URL: BASE_URL }, always: true }),
+    step('browser', process.execPath, ['e2e/run.mjs'], { env: { BASE_URL, DEV_URL }, always: true }),
   ]);
   const crashed = servers.filter((p) => p.exitCode !== null);
-  for (const p of crashed) console.log(`✖ um servidor caiu durante os testes:\n${p.text}`);
+  for (const p of crashed) console.log(`✖ a server crashed during the tests:\n${p.text}`);
   return played && !wrong.length && !crashed.length;
 }
 
 let ok = false;
 try { ok = await main(); } catch (e) { console.log(`✖ ${e.message}`); } finally { await cleanUp(); }
-console.log(`\n${ok ? 'Tudo certo' : 'Falhou'} em ${secs(began)}`);
+console.log(`\n${ok ? 'All good' : 'Failed'} in ${secs(began)}`);
 process.exit(ok ? 0 : 1);

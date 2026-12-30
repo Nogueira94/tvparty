@@ -41,7 +41,7 @@ export function TeamBand({ teams, gains, big }: { teams: TeamScores; gains: [num
           <span className="flex items-center gap-3"><Snack index={TEAMS[t].snack} size={3} /><span className="font-display text-4xl leading-none">{TEAMS[t].short}</span></span>
           {!big && <span className="flex-1" />}
           {gains[t] > 0 && !big && <span className="text-2xl font-bold">+{gains[t]}</span>}
-          <motion.span key={teams[t].score} initial={{ scale: big ? 1.4 : 1 }} animate={{ scale: 1 }} className={`font-display leading-none ${big ? 'text-[5.4rem]' : 'text-5xl'}`} data-testid={`placar-${t}`}>{teams[t].score}</motion.span>
+          <motion.span key={teams[t].score} initial={{ scale: big ? 1.4 : 1 }} animate={{ scale: 1 }} className={`font-display leading-none ${big ? 'text-[5.4rem]' : 'text-5xl'}`} data-testid={`score-${t}`}>{teams[t].score}</motion.span>
           {big && <span className="text-2xl font-bold">+{gains[t]} {big}</span>}
         </section>
       ))}

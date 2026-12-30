@@ -51,9 +51,9 @@ export function PlayersBar({ players, counter, max = 7.5, seats = 0, badge, lit,
               </div>
               <div className={`absolute top-full text-center leading-tight ${text}`}
                 style={{ width: `${twoRows ? cell * 1.9 : cell}rem`, marginTop: `${twoRows && i % 2 ? 3 : 1.25}rem` }}>
-                <div className={`truncate px-1 font-semibold ${twoRows && !p.connected ? 'text-brasa' : on ? 'text-beer' : 'text-foam'}`}>{p.name}</div>
+                <div className={`truncate px-1 font-semibold ${twoRows && !p.connected ? 'text-ember' : on ? 'text-beer' : 'text-foam'}`}>{p.name}</div>
                 {!p.connected && !twoRows
-                  ? <div className="truncate text-brasa">sem sinal</div>
+                  ? <div className="truncate text-ember">sem sinal</div>
                   : showWins && !twoRows && p.wins > 0 && (
                     <div className="flex items-center justify-center gap-1 text-beer"><Icon name="cup" size={1.25} />{p.wins}</div>
                   )}
@@ -68,7 +68,7 @@ export function PlayersBar({ players, counter, max = 7.5, seats = 0, badge, lit,
 
 export function DoneBadge() {
   return (
-    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="px px-lima flex p-1 [--n:0.125rem]">
+    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="px px-lime flex p-1 [--n:0.125rem]">
       <Icon name="check" size={1.25} label="Já respondeu" />
     </motion.span>
   );

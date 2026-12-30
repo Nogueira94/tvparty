@@ -1,91 +1,99 @@
 # TV Party Games
 
-Jogos de festa para uma TV e os celulares de todo mundo. Sem aplicativo e sem conta. A TV é um bar, o Caneco (o copo de chope) comanda, e os jogadores ficam no balcão.
+Party games for one TV and everybody's phones. No app and no account. The TV is a bar, Caneco (the beer mug) runs it, and the players sit at the counter.
 
-## Como começar
+The code and the docs are in English. Everything the players see is in Brazilian Portuguese.
+
+## Getting started
 
 ```bash
-npm install -g pnpm   # se precisar
+npm install -g pnpm   # if you need it
 pnpm install
-pnpm dev              # servidor na :3001, web na :5173
+pnpm dev              # server on :3001, web on :5173
 ```
 
-1. **TV:** abra `http://localhost:5173`, aperte **Jogar** e escolha um jogo.
-2. **Celulares** (no mesmo Wi-Fi): leia o QR Code ou abra o endereço que aparece na TV e digite as quatro letras.
-3. **TV:** aperte **Começar**. Funciona com mouse, teclado ou controle remoto (setas, OK e Voltar).
+1. **TV:** open `http://localhost:5173`, press **Jogar** (play) and choose a game.
+2. **Phones** (on the same Wi-Fi): scan the QR code, or open the address shown on the TV and type the four letters.
+3. **TV:** press **Começar** (start). A mouse, a keyboard or a remote control will do (arrows, OK and Back).
 
-Enquanto `pnpm dev` está rodando, qualquer aparelho da mesma rede consegue abrir o jogo e ler o código do projeto. Não rode em Wi-Fi público.
+While `pnpm dev` is running, any device on the same network can open the game and read the source code. Do not run it on public Wi-Fi.
 
-Reinicie o `pnpm dev` depois de mudar o `tailwind.config.ts`: o Vite que já está aberto pode continuar com o antigo.
+Restart `pnpm dev` after changing `tailwind.config.ts`: a Vite that is already open may keep the old one.
 
-## Jogos
+## Games
 
-| Jogo | Jogadores | Ideia |
-| --- | --- | --- |
-| Quiz Battle | 2–20 | Perguntas contra o relógio, quem é rápido ganha mais |
-| Perfil | 2–16 | Dicas do vago ao óbvio, acerte antes |
-| Mega Senha | 1–20 | A mesa toda tenta abrir um cofre |
-| 3 Pistas | 4–20, número par | Em duplas: um dá as pistas, o outro adivinha de costas para a TV, contra o relógio. Em grupo ou individual |
-| Guardanapo | 3–20 (4 em grupo) | Um desenha no celular, o desenho aparece ao vivo na TV e a mesa adivinha digitando. Individual ou em grupo |
-| Saideira | 2–20 (4 em grupo) | Desafios de segundos no celular. Errou ou ficou por último, perde um chope; quem seca vira o Chato e atrapalha. Individual ou em grupo |
-| Sai um Chope! | 2–20 (4 com dois bares) | O pedido está no seu celular e o botão no de outra pessoa: grite! Todos juntos pelo recorde da noite, ou dois bares |
-| Tá Quente, Tá Frio | 3–20 (4 em grupo) | Uma pessoa vê o ponto secreto e dá uma dica; a mesa marca no termômetro. Individual ou em grupo |
-| Detetive | 3–10 | Um detetive, um culpado e perguntas de sim ou não |
-| Aldeia Dorme | 5–16 | A TV narra, os lobos atacam de noite e a aldeia vota de dia |
+| Name on screen | Name in the code | Players | Idea |
+| --- | --- | --- | --- |
+| Quiz Battle | `quiz-battle` | 2–20 | Questions against the clock; the faster you are, the more you earn |
+| Perfil | `profile` | 2–16 | Clues from vague to obvious; get it before the others |
+| Mega Senha | `code-breaker` | 1–20 | The whole table tries to open a safe |
+| 3 Pistas | `three-clues` | 4–20, even | In pairs: one gives clues, the other guesses with their back to the TV, against the clock. Teams or individual |
+| Guardanapo | `napkin-draw` | 3–20 (4 in teams) | One draws on their phone, the drawing appears live on the TV and the table guesses by typing. Individual or teams |
+| Saideira | `last-call` | 2–20 (4 in teams) | Tasks of a few seconds on the phone. A miss or coming last costs a beer; whoever runs dry becomes a pest and gets in the way. Individual or teams |
+| Sai um Chope! | `order-up` | 2–20 (4 with two bars) | The order is on your phone and the button is on somebody else's: shout! All together for the record of the night, or two bars |
+| Tá Quente, Tá Frio | `hot-or-cold` | 3–20 (4 in teams) | One person sees the secret target and gives a clue; the table marks it on a thermometer. Individual or teams |
+| Detetive | `detective` | 3–10 | A detective, a culprit and yes-or-no questions |
+| Aldeia Dorme | `sleeping-village` | 5–16 | The TV narrates, the wolves attack at night and the village votes by day |
 
-## Estrutura
+The rules of the newer games are in [`docs`](docs).
+
+## Structure
 
 ```
-apps/server     Express + Socket.io, a única fonte da verdade
-apps/web        React + Vite, TV (/ e /tv) e celular (/join/:code)
-packages/shared Tipos usados pelos dois
-test-games.mjs  Testes de protocolo: salas e todos os jogos
-e2e             Partidas no navegador, som e fiscal de layout
-scripts         A esteira (pnpm check)
-docs            Planejamento dos jogos
+apps/server     Express + Socket.io, the single source of truth
+apps/web        React + Vite, TV (/ and /tv) and phone (/join/:code)
+packages/shared Types used by both
+test-games.mjs  Protocol tests: rooms and every game
+e2e             Matches in the browser, sound and a layout inspector
+scripts         The pipeline (pnpm check)
+docs            Design of the games and the product concept
+mascot          Caneco: sprites, the generator and an Android version
 ```
 
-- `apps/web/src/audio`: músicas, ambientes e efeitos, gerados com WebAudio (sem arquivos de áudio)
-- `apps/web/src/shared/pixel`: logos dos jogos, ícones, petiscos, tampinhas, clientes e o cardápio (`packages/shared/src/menu.ts` diz o que o bar serve)
-- `apps/web/src/shared/drawing`: o guardanapo e o pintor em pixel. As operações do desenho ficam em `packages/shared/src/drawing.ts`
-- `apps/web/src/theme/games.ts`: cor, frase, passos e música de cada jogo
-- `apps/web/tailwind.config.ts` e `src/index.css`: paleta, fontes e caixas em pixel (`.px`)
+- `apps/web/src/audio`: songs, ambiences and effects, generated with WebAudio (no audio files)
+- `apps/web/src/shared/pixel`: game logos, icons, snacks, bottle caps, customers and the menu (`packages/shared/src/menu.ts` says what the bar serves)
+- `apps/web/src/shared/drawing`: the napkin and the pixel painter. The drawing operations live in `packages/shared/src/drawing.ts`
+- `apps/web/src/theme/games.ts`: colour, tagline, steps and song of each game
+- `apps/web/tailwind.config.ts` and `src/index.css`: palette, fonts and pixel boxes (`.px`)
 
-As telas da TV são desenhadas em `rem` em um palco de 120 × 67,5 rem, que se ajusta a qualquer TV. Sempre que couber, use textos de 1,5rem ou mais.
+TV screens are drawn in `rem` on a stage of 120 × 67.5 rem, which fits any TV. Whenever there is room, use text of 1.5rem or more.
 
-Todo texto do produto é em português do Brasil.
+## Conventions
 
-## Verificações
+- **English:** file names, identifiers, comments, tests, commits and docs.
+- **Brazilian Portuguese:** everything a player can read or hear through a screen reader, including `aria-label`s and the error messages the server sends to the screen.
+
+## Checks
 
 ```bash
-pnpm check            # tudo, em portas próprias: não encosta no pnpm dev
+pnpm check            # everything, on its own ports: never touches pnpm dev
 ```
 
-Precisa do Edge, do Chrome ou do Chromium do Playwright instalado (`BROWSER_CHANNEL` escolhe um). Também dá para rodar em partes:
+It needs Edge, Chrome or Playwright's Chromium installed (`BROWSER_CHANNEL` picks one). You can also run it in parts:
 
 ```bash
 pnpm typecheck
-pnpm test:unit        # regras dos seis jogos mais novos, com centenas de partidas aleatórias
-pnpm test             # protocolo; precisa do servidor rodando (SERVER_URL muda o endereço)
-pnpm test:e2e         # navegador; precisa do pnpm dev rodando (BASE_URL e DEV_URL mudam os endereços)
+pnpm test:unit        # rules of the six newest games, with hundreds of random matches
+pnpm test             # protocol; needs a running server (SERVER_URL changes the address)
+pnpm test:e2e         # browser; needs pnpm dev running (BASE_URL and DEV_URL change the addresses)
 ```
 
-As telas capturadas ficam em `e2e/capturas`.
+Screenshots are saved in `e2e/screenshots`. `CPU_SLOWDOWN=4 pnpm test:e2e` plays as if on a machine four times slower, which helps to find tests that only pass on fast computers.
 
-## Produção
+## Production
 
 ```bash
 pnpm install
 pnpm build
-PORT=8080 pnpm start  # site e servidor na mesma porta (padrão 3001)
+PORT=8080 pnpm start  # site and server on the same port (3001 by default)
 ```
 
-Use um só processo: as salas ficam na memória, então reiniciar o servidor encerra as partidas. Atrás de um proxy, libere WebSocket em `/socket.io`. `GET /health` responde quando está no ar.
+Use a single process: rooms live in memory, so restarting the server ends the matches. Behind a proxy, allow WebSocket on `/socket.io`. `GET /health` answers when the server is up.
 
-## Como adicionar um jogo
+## Adding a game
 
-1. `apps/server/src/games/JOGO/definition.ts`: implemente `GameDefinition` e registre em `games/registry.ts`. Opcionais: `tick` e `pollMs` (relógio), `getAwards` (troféus no fim) e `getRecord` (recorde da noite)
-2. `apps/web/src/types/JOGO.ts`: espelhe o estado público e o privado
-3. `apps/web/src/games/JOGO/{context,TV,Mobile,index}.tsx` e registre em `games/registry.ts`
-4. `apps/web/src/theme/games.ts`, um logo em `shared/pixel/art.tsx` e o cartão em `MENU`, no `HomeScreen.tsx`
-5. Adicione um cenário em `test-games.mjs`, um em `e2e/` e as telas mais cheias em `e2e/telas.mjs`
+1. `apps/server/src/games/GAME/definition.ts`: implement `GameDefinition` and register it in `games/registry.ts`. Optional: `tick` and `pollMs` (clock), `getAwards` (awards at the end) and `getRecord` (record of the night)
+2. `apps/web/src/types/GAME.ts`: mirror the public and private state
+3. `apps/web/src/games/GAME/{context,TV,Mobile,index}.tsx`, registered in `games/registry.ts`
+4. `apps/web/src/theme/games.ts`, a logo in `shared/pixel/art.tsx` and the card in `MENU`, in `HomeScreen.tsx`
+5. Add a scenario to `test-games.mjs`, one to `e2e/`, and the fullest screens to `e2e/screens.mjs`

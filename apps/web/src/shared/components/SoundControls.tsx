@@ -13,7 +13,7 @@ export function SoundControls({ phone = false }: { phone?: boolean }) {
           aria-label={music ? 'Desligar música' : 'Ligar música'} onClick={() => { toggle('music'); sfx.tap(); }}>
           <span className="relative">
             <Icon name="music" size={size} />
-            {!music && <span className="absolute left-1/2 -top-1 h-[130%] w-1 -translate-x-1/2 rotate-45 bg-brasa" />}
+            {!music && <span className="absolute left-1/2 -top-1 h-[130%] w-1 -translate-x-1/2 rotate-45 bg-ember" />}
           </span>
         </button>
       )}

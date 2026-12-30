@@ -6,7 +6,7 @@ import { Button } from '../../shared/components/Button.tsx';
 import { Confetti } from '../../shared/components/Confetti.tsx';
 import { Cap, Icon } from '../../shared/pixel/art.tsx';
 import { getSocket } from '../../socket.ts';
-import type { MegaSenhaPublicState } from '../../types/mega-senha.ts';
+import type { CodeBreakerPublicState } from '../../types/code-breaker.ts';
 import { Caneco } from '../components/Caneco.tsx';
 import { PlayersBar } from '../components/PlayersBar.tsx';
 import { Awards } from '../components/Awards.tsx';
@@ -20,8 +20,8 @@ export default function RankingScreen() {
   const { gallery, galleryOpen, setGalleryOpen } = useRoomStore();
   const setPickerOpen = useRoomStore((s) => s.setPickerOpen);
   const { players, gameId, awards } = over;
-  const side = over.record !== undefined || !!(over.publicState as { teams?: unknown; mode?: string }).teams || (over.publicState as { mode?: string }).mode === 'rivais';
-  const team = gameId === 'mega-senha';
+  const side = over.record !== undefined || !!(over.publicState as { teams?: unknown; mode?: string }).teams || (over.publicState as { mode?: string }).mode === 'rivals';
+  const team = gameId === 'code-breaker';
   const won = (players[0]?.score ?? 0) > 0;
   const Final = webGameRegistry[gameId]?.Final;
 
@@ -41,7 +41,7 @@ export default function RankingScreen() {
       </div>
 
       {Final ? <Final over={over} counter={PODIUM_COUNTER} />
-        : team ? <TeamResult won={won} state={over.publicState as MegaSenhaPublicState} players={players} />
+        : team ? <TeamResult won={won} state={over.publicState as CodeBreakerPublicState} players={players} />
         : won ? <Podium players={players} counter={PODIUM_COUNTER} />
         : <h1 className="extrude absolute inset-x-0 top-[22rem] text-center font-display text-8xl">Ninguém fez pontos</h1>}
 
@@ -54,7 +54,7 @@ export default function RankingScreen() {
   );
 }
 
-function TeamResult({ won, state, players }: { won: boolean; state: MegaSenhaPublicState; players: Player[] }) {
+function TeamResult({ won, state, players }: { won: boolean; state: CodeBreakerPublicState; players: Player[] }) {
   return (
     <>
       <div className="absolute left-10 top-[10rem] flex w-[88rem] flex-col items-center gap-7">

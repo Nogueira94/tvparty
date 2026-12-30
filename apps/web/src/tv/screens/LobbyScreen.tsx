@@ -10,7 +10,7 @@ import { getSocket } from '../../socket.ts';
 import { leaveRoom } from '../../session.ts';
 import { sfx } from '../../audio/sound.ts';
 import { themeFor } from '../../theme/games.ts';
-import { DRAW_CATEGORIES } from '../../types/guardanapo.ts';
+import { DRAW_CATEGORIES } from '../../types/napkin-draw.ts';
 import { PlayersBar } from '../components/PlayersBar.tsx';
 import { GamePicker, playersLabel } from '../components/GamePicker.tsx';
 import { Caneco } from '../components/Caneco.tsx';
@@ -51,15 +51,15 @@ export default function LobbyScreen() {
   const missing = game ? Math.max(0, game.minPlayers - here) : 0;
   const tooMany = game ? here > game.maxPlayers : false;
   const odd = !!game?.evenPlayers && here % 2 === 1;
-  const inTeams = [settings.guardanapoMode, settings.quenteMode, settings.saideiraMode].includes('grupo') || settings.chopeMode === 'rivais';
+  const inTeams = [settings.napkinDrawMode, settings.hotOrColdMode, settings.lastCallMode].includes('group') || settings.orderUpMode === 'rivals';
   const fewForTeams = inTeams && here < 4;
   const record = game && room.records?.[game.id];
   const canStart = !!game && missing === 0 && !tooMany && !odd && !fewForTeams;
 
   useEffect(() => {
     if (here > 0) return;
-    cue('segurando_placa', pick(LINES.empty), 6000);
-    const id = setInterval(() => cue('apontando', pick(LINES.empty), 5000), 12000);
+    cue('holding_sign', pick(LINES.empty), 6000);
+    const id = setInterval(() => cue('pointing', pick(LINES.empty), 5000), 12000);
     return () => clearInterval(id);
   }, [here]);
 
@@ -78,10 +78,10 @@ export default function LobbyScreen() {
     ?? (tooMany ? `Este jogo leva até ${game!.maxPlayers} jogadores`
       : missing > 0 ? (here === 0 ? `Esperando jogadores (mínimo ${game!.minPlayers})` : `Falta${missing > 1 ? 'm' : ''} ${missing} jogador${missing > 1 ? 'es' : ''}`)
       : odd ? `${here} jogadores: falta 1 para fechar as duplas`
-      : fewForTeams ? `${here} jogadores: ${settings.chopeMode === 'rivais' ? 'com dois bares' : 'em grupo'}, falta${here < 3 ? 'm' : ''} mais ${4 - here}`
+      : fewForTeams ? `${here} jogadores: ${settings.orderUpMode === 'rivals' ? 'com dois bares' : 'em grupo'}, falta${here < 3 ? 'm' : ''} mais ${4 - here}`
       : `${here} jogador${here === 1 ? '' : 'es'} no balcão`);
-  const minutes = game?.id === 'tres-pistas' ? pistasMinutes(here, rounds, settings) : game?.id === 'guardanapo' ? drawingMinutes(here, rounds, settings)
-    : game?.id === 'ta-quente' ? thermoMinutes(here, rounds, settings) : game?.id === 'saideira' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'sai-um-chope' ? barMinutes(settings) : game?.estimatedMinutes;
+  const minutes = game?.id === 'three-clues' ? cluesMinutes(here, rounds, settings) : game?.id === 'napkin-draw' ? drawingMinutes(here, rounds, settings)
+    : game?.id === 'hot-or-cold' ? thermoMinutes(here, rounds, settings) : game?.id === 'last-call' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'order-up' ? barMinutes(settings) : game?.estimatedMinutes;
 
   return (
     <div className="absolute inset-0">
@@ -136,7 +136,7 @@ export default function LobbyScreen() {
       <div className="absolute inset-x-8 flex items-center gap-5" style={{ top: '33.5rem' }}>
         <Button primary={canStart} variant="go" size="xl" sound="none" disabled={!canStart} key={String(canStart)}
           onClick={() => { sfx.open(); start(); }}>Começar</Button>
-        <p className={`text-3xl font-semibold ${error || tooMany ? 'text-brasa' : 'text-foam'}`} role="status">{status}</p>
+        <p className={`text-3xl font-semibold ${error || tooMany ? 'text-ember' : 'text-foam'}`} role="status">{status}</p>
         <span className="flex-1" />
         <Button variant="quiet" size="lg" onClick={() => setPickerOpen(true)} {...(!game ? { primary: true } : {})}><Icon name="swap" size={1.5} />Trocar de jogo</Button>
         <Button variant="quiet" size="lg" sound="back" onClick={() => (room.players.length ? setConfirm('room') : leaveRoom())}><Icon name="door" size={1.5} />Fechar sala</Button>
@@ -161,48 +161,48 @@ export default function LobbyScreen() {
 }
 
 /** Turns times their length, plus the time it takes to sit down and read the score. */
-function pistasMinutes(here: number, times: number, s: GameSettings): number {
+function cluesMinutes(here: number, times: number, s: GameSettings): number {
   const n = Math.max(4, here + (here % 2));
-  const turns = s.pistasMode === 'individual' ? (n / 2) * times : 2 * Math.ceil((n / 2) * times / 2);
-  return Math.max(1, Math.round((turns * ((s.pistasTurnMs ?? 60_000) + 25_000)) / 60_000));
+  const turns = s.cluesMode === 'individual' ? (n / 2) * times : 2 * Math.ceil((n / 2) * times / 2);
+  return Math.max(1, Math.round((turns * ((s.cluesTurnMs ?? 60_000) + 25_000)) / 60_000));
 }
 
 /** People rarely need the whole time; then there is choosing the word and reading the score. */
 function drawingMinutes(here: number, times: number, s: GameSettings): number {
   const n = Math.max(3, here);
-  const turns = (s.guardanapoMode === 'grupo' ? n + (n % 2) : n) * times;
-  return Math.max(1, Math.round((turns * ((s.guardanapoTurnMs ?? 90_000) * 0.7 + 20_000)) / 60_000));
+  const turns = (s.napkinDrawMode === 'group' ? n + (n % 2) : n) * times;
+  return Math.max(1, Math.round((turns * ((s.napkinDrawTurnMs ?? 90_000) * 0.7 + 20_000)) / 60_000));
 }
 
 /** A clue, a guess, the point falling and the score. */
 function thermoMinutes(here: number, times: number, s: GameSettings): number {
   const n = Math.max(3, here);
-  const turns = (s.quenteMode === 'grupo' ? n + (n % 2) : n) * times;
-  return Math.max(1, Math.round((turns * (20_000 + (s.quenteGuessMs ?? 30_000) * 0.7 + 16_000)) / 60_000));
+  const turns = (s.hotOrColdMode === 'group' ? n + (n % 2) : n) * times;
+  return Math.max(1, Math.round((turns * (20_000 + (s.hotOrColdGuessMs ?? 30_000) * 0.7 + 16_000)) / 60_000));
 }
 
 /** Measured over hundreds of simulated matches. */
 function lastRoundMinutes(here: number, rounds: number, s: GameSettings): number {
-  const n = Math.max(2, here), lives = s.saideiraLives ?? 3;
-  const each = (s.saideiraMode === 'grupo' ? 1.9 : Math.min(3.1, 0.55 + 0.75 * Math.log2(n))) * (lives === 2 ? 0.7 : lives === 5 ? 1.45 : 1);
+  const n = Math.max(2, here), lives = s.lastCallLives ?? 3;
+  const each = (s.lastCallMode === 'group' ? 1.9 : Math.min(3.1, 0.55 + 0.75 * Math.log2(n))) * (lives === 2 ? 0.7 : lives === 5 ? 1.45 : 1);
   return Math.max(1, Math.round(each * rounds));
 }
 
-const barMinutes = (s: GameSettings): number => (s.chopeMode === 'rivais' ? 4 : { calmo: 6, normal: 5, fogo: 3 }[s.chopePace ?? 'normal']);
+const barMinutes = (s: GameSettings): number => (s.orderUpMode === 'rivals' ? 4 : { calm: 6, normal: 5, fire: 3 }[s.orderUpPace ?? 'normal']);
 
 function Options({ game, rounds, setRounds, settings, setSettings }: {
   game: GameInfo; rounds: number; setRounds: (n: number) => void;
   settings: GameSettings; setSettings: (s: GameSettings) => void;
 }) {
-  const mode = settings.perfilGuessMode ?? 'unlimited';
+  const mode = settings.profileGuessMode ?? 'unlimited';
   return (
     <div className="flex flex-wrap gap-x-10 gap-y-3">
-      {game.id === 'tres-pistas' && <PistasOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
-      {game.id === 'guardanapo' && <DrawingOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
-      {game.id === 'ta-quente' && <ThermoOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
-      {game.id === 'saideira' && <LastRoundOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
-      {game.id === 'sai-um-chope' && <BarOptions settings={settings} setSettings={setSettings} />}
-      {game.roundOptions && !['tres-pistas', 'guardanapo', 'ta-quente', 'saideira'].includes(game.id) && (
+      {game.id === 'three-clues' && <CluesOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
+      {game.id === 'napkin-draw' && <DrawingOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
+      {game.id === 'hot-or-cold' && <ThermoOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
+      {game.id === 'last-call' && <LastRoundOptions times={rounds} setTimes={setRounds} settings={settings} setSettings={setSettings} />}
+      {game.id === 'order-up' && <BarOptions settings={settings} setSettings={setSettings} />}
+      {game.roundOptions && !['three-clues', 'napkin-draw', 'hot-or-cold', 'last-call'].includes(game.id) && (
         <Row label={game.id === 'quiz-battle' ? 'Perguntas' : 'Rodadas'}>
           {game.roundOptions.map((n) => <Chip key={n} on={rounds === n} onClick={() => setRounds(n)}>{n}</Chip>)}
         </Row>
@@ -214,19 +214,19 @@ function Options({ game, rounds, setRounds, settings, setSettings }: {
           ))}
         </Row>
       )}
-      {game.id === 'aldeia-dorme' && (
+      {game.id === 'sleeping-village' && (
         <Row label="Debate">
           {[1, 2, 3].map((m) => (
-            <Chip key={m} on={(settings.aldeiaDebateMs ?? 120_000) === m * 60_000} onClick={() => setSettings({ aldeiaDebateMs: m * 60_000 })}>{m} min</Chip>
+            <Chip key={m} on={(settings.villageDebateMs ?? 120_000) === m * 60_000} onClick={() => setSettings({ villageDebateMs: m * 60_000 })}>{m} min</Chip>
           ))}
         </Row>
       )}
-      {game.id === 'perfil' && (
+      {game.id === 'profile' && (
         <Row label="Palpites">
-          <Chip on={mode === 'unlimited'} onClick={() => setSettings({ perfilGuessMode: 'unlimited' })}>Livres</Chip>
-          <Chip on={mode === 'one_per_tip'} onClick={() => setSettings({ perfilGuessMode: 'one_per_tip' })}>1 por dica</Chip>
+          <Chip on={mode === 'unlimited'} onClick={() => setSettings({ profileGuessMode: 'unlimited' })}>Livres</Chip>
+          <Chip on={mode === 'one_per_tip'} onClick={() => setSettings({ profileGuessMode: 'one_per_tip' })}>1 por dica</Chip>
           {[3, 5].map((n) => (
-            <Chip key={n} on={mode === 'limited' && settings.perfilGuessLimit === n} onClick={() => setSettings({ perfilGuessMode: 'limited', perfilGuessLimit: n })}>{n} no total</Chip>
+            <Chip key={n} on={mode === 'limited' && settings.profileGuessLimit === n} onClick={() => setSettings({ profileGuessMode: 'limited', profileGuessLimit: n })}>{n} no total</Chip>
           ))}
         </Row>
       )}
@@ -234,20 +234,20 @@ function Options({ game, rounds, setRounds, settings, setSettings }: {
   );
 }
 
-function PistasOptions({ times, setTimes, settings, setSettings }: {
+function CluesOptions({ times, setTimes, settings, setSettings }: {
   times: number; setTimes: (n: number) => void; settings: GameSettings; setSettings: (s: GameSettings) => void;
 }) {
   const set = (change: GameSettings) => setSettings({ ...settings, ...change });
-  const { pistasMode = 'grupo', pistasWords = 10, pistasTurnMs = 60_000, pistasSkips = 3 } = settings;
+  const { cluesMode = 'group', cluesWords = 10, cluesTurnMs = 60_000, cluesSkips = 3 } = settings;
   return (
     <>
       <Row label="Modo">
-        <Chip on={pistasMode === 'grupo'} onClick={() => set({ pistasMode: 'grupo' })}>Em grupo</Chip>
-        <Chip on={pistasMode === 'individual'} onClick={() => set({ pistasMode: 'individual' })}>Individual</Chip>
+        <Chip on={cluesMode === 'group'} onClick={() => set({ cluesMode: 'group' })}>Em grupo</Chip>
+        <Chip on={cluesMode === 'individual'} onClick={() => set({ cluesMode: 'individual' })}>Individual</Chip>
       </Row>
-      <Row label="Palavras">{[5, 10, 15].map((n) => <Chip key={n} on={pistasWords === n} onClick={() => set({ pistasWords: n })}>{n}</Chip>)}</Row>
-      <Row label="Tempo">{[45, 60, 90].map((s) => <Chip key={s} on={pistasTurnMs === s * 1000} onClick={() => set({ pistasTurnMs: s * 1000 })}>{s}s</Chip>)}</Row>
-      <Row label="Pules">{[1, 3, 5].map((n) => <Chip key={n} on={pistasSkips === n} onClick={() => set({ pistasSkips: n })}>{n}</Chip>)}</Row>
+      <Row label="Palavras">{[5, 10, 15].map((n) => <Chip key={n} on={cluesWords === n} onClick={() => set({ cluesWords: n })}>{n}</Chip>)}</Row>
+      <Row label="Tempo">{[45, 60, 90].map((s) => <Chip key={s} on={cluesTurnMs === s * 1000} onClick={() => set({ cluesTurnMs: s * 1000 })}>{s}s</Chip>)}</Row>
+      <Row label="Pules">{[1, 3, 5].map((n) => <Chip key={n} on={cluesSkips === n} onClick={() => set({ cluesSkips: n })}>{n}</Chip>)}</Row>
       <Row label="Cada um joga">{[1, 2, 3].map((n) => <Chip key={n} on={times === n} onClick={() => setTimes(n)}>{n}x</Chip>)}</Row>
     </>
   );
@@ -257,21 +257,21 @@ function DrawingOptions({ times, setTimes, settings, setSettings }: {
   times: number; setTimes: (n: number) => void; settings: GameSettings; setSettings: (s: GameSettings) => void;
 }) {
   const set = (change: GameSettings) => setSettings({ ...settings, ...change });
-  const { guardanapoMode = 'individual', guardanapoTurnMs = 90_000 } = settings;
-  const at = DRAW_CATEGORIES.findIndex((c) => c.id === settings.guardanapoCategory);
+  const { napkinDrawMode = 'individual', napkinDrawTurnMs = 90_000 } = settings;
+  const at = DRAW_CATEGORIES.findIndex((c) => c.id === settings.napkinDrawCategory);
   const turn = (by: number) => {
     sfx.move();
-    const { guardanapoCategory: _, ...rest } = settings;
+    const { napkinDrawCategory: _, ...rest } = settings;
     const { id } = DRAW_CATEGORIES[(at + by + DRAW_CATEGORIES.length) % DRAW_CATEGORIES.length]!;
-    setSettings(id ? { ...rest, guardanapoCategory: id } : rest);
+    setSettings(id ? { ...rest, napkinDrawCategory: id } : rest);
   };
   return (
     <>
       <Row label="Modo">
-        <Chip on={guardanapoMode === 'individual'} onClick={() => set({ guardanapoMode: 'individual' })}>Individual</Chip>
-        <Chip on={guardanapoMode === 'grupo'} onClick={() => set({ guardanapoMode: 'grupo' })}>Em grupo</Chip>
+        <Chip on={napkinDrawMode === 'individual'} onClick={() => set({ napkinDrawMode: 'individual' })}>Individual</Chip>
+        <Chip on={napkinDrawMode === 'group'} onClick={() => set({ napkinDrawMode: 'group' })}>Em grupo</Chip>
       </Row>
-      <Row label="Tempo">{[60, 90, 120].map((s) => <Chip key={s} on={guardanapoTurnMs === s * 1000} onClick={() => set({ guardanapoTurnMs: s * 1000 })}>{s}s</Chip>)}</Row>
+      <Row label="Tempo">{[60, 90, 120].map((s) => <Chip key={s} on={napkinDrawTurnMs === s * 1000} onClick={() => set({ napkinDrawTurnMs: s * 1000 })}>{s}s</Chip>)}</Row>
       <Row label="Categoria">
         <button type="button" aria-label="Categoria anterior" onClick={() => turn(-1)} className="px press flex items-center px-3 text-lilac"><Icon name="back" size={1.6} /></button>
         <span className="px px-beer w-[17rem] whitespace-nowrap px-2 py-1.5 text-center font-display text-3xl leading-none" role="status">{DRAW_CATEGORIES[at]?.label}</span>
@@ -285,43 +285,43 @@ function DrawingOptions({ times, setTimes, settings, setSettings }: {
 interface OptionProps { times: number; setTimes: (n: number) => void; settings: GameSettings; setSettings: (s: GameSettings) => void }
 
 function ThermoOptions({ times, setTimes, settings, setSettings }: OptionProps) {
-  const { quenteMode = 'individual', quenteGuessMs = 30_000 } = settings;
+  const { hotOrColdMode = 'individual', hotOrColdGuessMs = 30_000 } = settings;
   return (
     <>
       <Row label="Modo">
-        <Chip on={quenteMode === 'individual'} onClick={() => setSettings({ ...settings, quenteMode: 'individual' })}>Individual</Chip>
-        <Chip on={quenteMode === 'grupo'} onClick={() => setSettings({ ...settings, quenteMode: 'grupo' })}>Em grupo</Chip>
+        <Chip on={hotOrColdMode === 'individual'} onClick={() => setSettings({ ...settings, hotOrColdMode: 'individual' })}>Individual</Chip>
+        <Chip on={hotOrColdMode === 'group'} onClick={() => setSettings({ ...settings, hotOrColdMode: 'group' })}>Em grupo</Chip>
       </Row>
-      <Row label="Tempo para palpitar">{[20, 30, 45].map((s) => <Chip key={s} on={quenteGuessMs === s * 1000} onClick={() => setSettings({ ...settings, quenteGuessMs: s * 1000 })}>{s}s</Chip>)}</Row>
+      <Row label="Tempo para palpitar">{[20, 30, 45].map((s) => <Chip key={s} on={hotOrColdGuessMs === s * 1000} onClick={() => setSettings({ ...settings, hotOrColdGuessMs: s * 1000 })}>{s}s</Chip>)}</Row>
       <Row label="Cada um dá a dica">{[1, 2, 3].map((n) => <Chip key={n} on={times === n} onClick={() => setTimes(n)}>{n}x</Chip>)}</Row>
     </>
   );
 }
 
 function LastRoundOptions({ times, setTimes, settings, setSettings }: OptionProps) {
-  const { saideiraMode = 'individual', saideiraLives = 3 } = settings;
+  const { lastCallMode = 'individual', lastCallLives = 3 } = settings;
   return (
     <>
       <Row label="Modo">
-        <Chip on={saideiraMode === 'individual'} onClick={() => setSettings({ ...settings, saideiraMode: 'individual' })}>Individual</Chip>
-        <Chip on={saideiraMode === 'grupo'} onClick={() => setSettings({ ...settings, saideiraMode: 'grupo' })}>Em grupo</Chip>
+        <Chip on={lastCallMode === 'individual'} onClick={() => setSettings({ ...settings, lastCallMode: 'individual' })}>Individual</Chip>
+        <Chip on={lastCallMode === 'group'} onClick={() => setSettings({ ...settings, lastCallMode: 'group' })}>Em grupo</Chip>
       </Row>
-      <Row label="Chopes por pessoa">{[2, 3, 5].map((n) => <Chip key={n} on={saideiraLives === n} onClick={() => setSettings({ ...settings, saideiraLives: n })}>{n}</Chip>)}</Row>
+      <Row label="Chopes por pessoa">{[2, 3, 5].map((n) => <Chip key={n} on={lastCallLives === n} onClick={() => setSettings({ ...settings, lastCallLives: n })}>{n}</Chip>)}</Row>
       <Row label="Rodadas">{[1, 3, 5].map((n) => <Chip key={n} on={times === n} onClick={() => setTimes(n)}>{n}</Chip>)}</Row>
     </>
   );
 }
 
 function BarOptions({ settings, setSettings }: Pick<OptionProps, 'settings' | 'setSettings'>) {
-  const { chopeMode = 'junto', chopePace = 'normal' } = settings;
+  const { orderUpMode = 'together', orderUpPace = 'normal' } = settings;
   return (
     <>
       <Row label="Modo">
-        <Chip on={chopeMode === 'junto'} onClick={() => setSettings({ ...settings, chopeMode: 'junto' })}>Todos juntos</Chip>
-        <Chip on={chopeMode === 'rivais'} onClick={() => setSettings({ ...settings, chopeMode: 'rivais' })}>Dois bares</Chip>
+        <Chip on={orderUpMode === 'together'} onClick={() => setSettings({ ...settings, orderUpMode: 'together' })}>Todos juntos</Chip>
+        <Chip on={orderUpMode === 'rivals'} onClick={() => setSettings({ ...settings, orderUpMode: 'rivals' })}>Dois bares</Chip>
       </Row>
       <Row label="Movimento">
-        {([['calmo', 'Tranquilo'], ['normal', 'Normal'], ['fogo', 'Pegando fogo']] as const).map(([id, label]) => <Chip key={id} on={chopePace === id} onClick={() => setSettings({ ...settings, chopePace: id })}>{label}</Chip>)}
+        {([['calm', 'Tranquilo'], ['normal', 'Normal'], ['fire', 'Pegando fogo']] as const).map(([id, label]) => <Chip key={id} on={orderUpPace === id} onClick={() => setSettings({ ...settings, orderUpPace: id })}>{label}</Chip>)}
       </Row>
     </>
   );

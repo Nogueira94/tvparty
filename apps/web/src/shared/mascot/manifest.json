@@ -1,0 +1,462 @@
+[
+ {
+  "name": "happy",
+  "group": "expressions",
+  "label": "Happy",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "excited",
+  "group": "expressions",
+  "label": "Excited",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "surprised",
+  "group": "expressions",
+  "label": "Surprised",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "thoughtful",
+  "group": "expressions",
+  "label": "Thoughtful",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "confused",
+  "group": "expressions",
+  "label": "Confused",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "sad",
+  "group": "expressions",
+  "label": "Sad",
+  "frames": 10,
+  "fps": 9,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "angry",
+  "group": "expressions",
+  "label": "Angry",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "winking",
+  "group": "expressions",
+  "label": "Winking",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 4
+ },
+ {
+  "name": "in_love",
+  "group": "expressions",
+  "label": "In love",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "sleepy",
+  "group": "expressions",
+  "label": "Sleepy",
+  "frames": 12,
+  "fps": 7,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "idle",
+  "group": "poses",
+  "label": "Idle",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "thumbs_up",
+  "group": "poses",
+  "label": "Thumbs up",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "pointing",
+  "group": "poses",
+  "label": "Pointing",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "waving",
+  "group": "poses",
+  "label": "Waving",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "thinking",
+  "group": "poses",
+  "label": "Thinking",
+  "frames": 12,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "celebrating",
+  "group": "poses",
+  "label": "Celebrating",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "dancing",
+  "group": "poses",
+  "label": "Dancing",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "challenging",
+  "group": "poses",
+  "label": "Challenging",
+  "frames": 10,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "smiling",
+  "group": "poses",
+  "label": "Smiling",
+  "frames": 10,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "walking",
+  "group": "movements",
+  "label": "Walking",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "running",
+  "group": "movements",
+  "label": "Running",
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "jumping",
+  "group": "actions",
+  "label": "Jumping",
+  "frames": 12,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 6
+ },
+ {
+  "name": "falling",
+  "group": "actions",
+  "label": "Falling",
+  "frames": 10,
+  "fps": 12,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "getting_up",
+  "group": "actions",
+  "label": "Getting up",
+  "frames": 10,
+  "fps": 11,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "slapping",
+  "group": "actions",
+  "label": "Slapping",
+  "frames": 10,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 5
+ },
+ {
+  "name": "party_dancing",
+  "group": "actions",
+  "label": "Party dancing",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "victory",
+  "group": "actions",
+  "label": "Victory",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "pointing_talking",
+  "group": "actions",
+  "label": "Pointing talking",
+  "frames": 10,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "entrance",
+  "group": "scene",
+  "label": "Entrance",
+  "frames": 14,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 13
+ },
+ {
+  "name": "exit",
+  "group": "scene",
+  "label": "Exit",
+  "frames": 14,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 1
+ },
+ {
+  "name": "presenting",
+  "group": "scene",
+  "label": "Presenting",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "explaining",
+  "group": "scene",
+  "label": "Explaining",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "surprise",
+  "group": "reactions",
+  "label": "Surprise",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "woohoo",
+  "group": "reactions",
+  "label": "Woohoo",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "oops",
+  "group": "reactions",
+  "label": "Oops",
+  "frames": 10,
+  "fps": 10,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "what",
+  "group": "reactions",
+  "label": "What",
+  "frames": 10,
+  "fps": 12,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "laughing",
+  "group": "reactions",
+  "label": "Laughing",
+  "frames": 8,
+  "fps": 14,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "holding_sign",
+  "group": "objects",
+  "label": "Holding sign",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "holding_trophy",
+  "group": "objects",
+  "label": "Holding trophy",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "holding_heart",
+  "group": "objects",
+  "label": "Holding heart",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "holding_die",
+  "group": "objects",
+  "label": "Holding die",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "fx_stars",
+  "group": "effects",
+  "label": "Stars",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_hearts",
+  "group": "effects",
+  "label": "Hearts",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_confetti",
+  "group": "effects",
+  "label": "Confetti",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_sparks",
+  "group": "effects",
+  "label": "Sparks",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_smoke",
+  "group": "effects",
+  "label": "Smoke",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 64,
+  "poster": 5
+ }
+]

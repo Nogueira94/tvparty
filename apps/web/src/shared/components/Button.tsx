@@ -9,7 +9,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   primary?: boolean; // where the TV remote lands first
 }
 
-const VARIANT = { primary: 'px-beer', go: 'px-lima', quiet: '', foam: 'px-foam' };
+const VARIANT = { primary: 'px-beer', go: 'px-lime', quiet: '', foam: 'px-foam' };
 const SIZE = {
   sm: 'px-3 py-1.5 text-base',
   md: 'px-5 py-2.5 text-xl',

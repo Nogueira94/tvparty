@@ -282,7 +282,7 @@ export function playSong(name: SongName | null, volume = 1): void {
 // ─── Ambience ─────────────────────────────────────────────────────────────────
 
 /** What the village sounds like, under the music. */
-export type Air = 'noite' | 'tarde' | 'dia';
+export type Air = 'night' | 'dusk' | 'day';
 
 let wantedAir: Air | null = null;
 let stopAir: (() => void) | null = null;
@@ -356,9 +356,9 @@ const cuckoo: Critter = (bus, t) => {
 
 /** Each sound with the shortest and longest pause, in seconds, between two of them. */
 const AIR: Record<Air, { wind: [freq: number, gain: number]; drone?: true; life: [Critter, number, number][] }> = {
-  noite: { wind: [340, 0.5], drone: true, life: [[heartbeat, 1.5, 1.5], [cricket, 1.2, 3.5], [owl, 7, 15], [farHowl, 12, 24], [creak, 9, 20]] },
-  tarde: { wind: [420, 0.3], life: [[cricket, 1, 2.6], [heartbeat, 2.2, 2.2], [owl, 10, 20]] },
-  dia: { wind: [900, 0.09], life: [[bird, 0.6, 2.4], [bird, 1.5, 4.5], [cuckoo, 7, 15]] },
+  night: { wind: [340, 0.5], drone: true, life: [[heartbeat, 1.5, 1.5], [cricket, 1.2, 3.5], [owl, 7, 15], [farHowl, 12, 24], [creak, 9, 20]] },
+  dusk: { wind: [420, 0.3], life: [[cricket, 1, 2.6], [heartbeat, 2.2, 2.2], [owl, 10, 20]] },
+  day: { wind: [900, 0.09], life: [[bird, 0.6, 2.4], [bird, 1.5, 4.5], [cuckoo, 7, 15]] },
 };
 
 function startAir(name: Air): void {

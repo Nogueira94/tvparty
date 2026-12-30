@@ -15,10 +15,10 @@ export default {
         froth: '#F0DDB8',    // foam in shade
         beer: '#FFB51F',     // the action colour
         amber: '#E8820C',    // beer in shade
-        rosa: '#FF6B9A',
-        ciano: '#4FD8E6',
-        lima: '#8BE06A',     // right
-        brasa: '#FF6A4D',    // wrong / out of time
+        rose: '#FF6B9A',
+        cyan: '#4FD8E6',
+        lime: '#8BE06A',     // right
+        ember: '#FF6A4D',    // wrong / out of time
         wood: '#8A4B22',
       },
       fontFamily: {

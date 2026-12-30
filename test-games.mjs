@@ -76,10 +76,10 @@ const leaks = (c, key) => c.log.some((l) => l.event === 'game:state' && l.data.p
 
 /** Six neighbours who have all seen their roles. */
 async function village() {
-  const t = await table('aldeia-dorme', 6);
-  await start(t, { settings: { aldeiaDebateMs: 60_000 } });
+  const t = await table('sleeping-village', 6);
+  await start(t, { settings: { villageDebateMs: 60_000 } });
   for (const p of t.players) { await p.until('role', () => p.priv?.myRole); p.role = p.priv.myRole; }
-  same(t.players.map((p) => p.role).sort(), ['aldeao', 'aldeao', 'bobo', 'cacador', 'cartomante', 'lobo'], 'roles dealt');
+  same(t.players.map((p) => p.role).sort(), ['fool', 'hunter', 'seer', 'villager', 'villager', 'wolf'], 'roles dealt');
   for (const p of t.players) await p.act('ready');
   return { t, all: t.players, by: (role) => t.players.filter((p) => p.role === role) };
 }
@@ -87,8 +87,8 @@ async function village() {
 /** What a perfect finger would send in Saideira. */
 function solve(c) {
   switch (c.kind) {
-    case 'encher': return c.line; case 'brinde': return 0; case 'mosca': return c.hits; case 'garrafa': return c.count; case 'intruso': return c.odd; case 'mandou': return c.who === 'caneco'; case 'quieto': return false;
-    case 'conta': return c.options.indexOf(c.terms.reduce((a, b) => a + b, 0)); default: return c.spots.length;
+    case 'fill': return c.line; case 'toast': return 0; case 'fly': return c.hits; case 'bottle': return c.count; case 'odd_one': return c.odd; case 'boss_says': return c.who === 'caneco'; case 'hands_off': return false;
+    case 'bill': return c.options.indexOf(c.terms.reduce((a, b) => a + b, 0)); default: return c.spots.length;
   }
 }
 
@@ -106,15 +106,15 @@ const tests = {
     check(new Set(two.room.players.map((p) => p.name)).size === 2, 'same name is told apart');
     check(!two.room.players.some((p) => p.id === tv.id), 'the TV is not a player');
     check(!(await a.ask('host:start-game', {})).ok, 'a phone cannot start the game');
-    check(!(await a.ask('host:select-game', { gameId: 'perfil' })).ok, 'a phone cannot pick the game');
+    check(!(await a.ask('host:select-game', { gameId: 'profile' })).ok, 'a phone cannot pick the game');
   },
 
   async 'room: twenty seats, no more'() {
     const { tv, code } = await table('quiz-battle', 20);
     const x = new Client('x');
     check(!(await x.ask('room:join', { code, name: 'Late', avatarId: 'beer' })).ok, '21st refused');
-    await tv.ask('host:select-game', { gameId: 'detetive' });
-    check(!(await tv.ask('host:start-game', {})).ok, 'Detetive refuses 20 players');
+    await tv.ask('host:select-game', { gameId: 'detective' });
+    check(!(await tv.ask('host:start-game', {})).ok, 'Detective refuses 20 players');
   },
 
   async 'room: start and cancel guards'() {
@@ -126,7 +126,7 @@ const tests = {
     check(!(await t.tv.ask('host:next')).ok, 'nothing to advance');
     const [one, two] = await Promise.all([t.tv.ask('host:start-game', { rounds: 9999 }), t.tv.ask('host:start-game', {})]);
     check(one.ok && !two.ok, 'double press starts one game');
-    check(!(await t.tv.ask('host:select-game', { gameId: 'perfil' })).ok, 'no switching mid-game');
+    check(!(await t.tv.ask('host:select-game', { gameId: 'profile' })).ok, 'no switching mid-game');
     await t.tv.until('state', () => t.tv.state);
     same(t.tv.pub.totalQuestions, 10, 'silly round count falls back to default');
     check((await t.tv.ask('host:cancel-game')).ok, 'cancelled');
@@ -165,7 +165,7 @@ const tests = {
   },
 
   async 'room: latecomers watch, then play'() {
-    const t = await table('mega-senha', 1);
+    const t = await table('code-breaker', 1);
     await start(t);
     const late = await seat(t.code, 'Late', 3);
     await late.until('state', () => late.state);
@@ -221,8 +221,8 @@ const tests = {
     same(Object.values(t.tv.results.phaseScores), [0, 0], 'silence scores zero');
   },
 
-  async 'mega: solve it with only public hints'() {
-    const t = await table('mega-senha', 2);
+  async 'code-breaker: solve it with only public hints'() {
+    const t = await table('code-breaker', 2);
     await start(t);
     const [a, b] = t.players;
     check(!(await a.act('submit_guess', { guess: [0, 9, 0, 0] })).ok || t.tv.pub.guesses.length === 0, 'unknown cap ignored');
@@ -253,8 +253,8 @@ const tests = {
     check(t.tv.over, 'solved within ten');
   },
 
-  async 'mega: ten misses lose without leaking'() {
-    const t = await table('mega-senha', 1);
+  async 'code-breaker: ten misses lose without leaking'() {
+    const t = await table('code-breaker', 1);
     await start(t);
     const [a] = t.players;
     // Fixed fillers can only win by fluke (1 in 324); then the scenario simply ends early
@@ -271,10 +271,10 @@ const tests = {
     same([t.tv.over.players[0].score, t.tv.over.players[0].wins], [0, 0], 'no points, no trophy');
   },
 
-  async 'perfil: wrong, limited and right guesses'() {
-    const t = await table('perfil', 2);
+  async 'profile: wrong, limited and right guesses'() {
+    const t = await table('profile', 2);
     const [a, b] = t.players;
-    await start(t, { rounds: 5, settings: { perfilGuessMode: 'limited', perfilGuessLimit: 3 } });
+    await start(t, { rounds: 5, settings: { profileGuessMode: 'limited', profileGuessLimit: 3 } });
     same(t.tv.pub.revealedClues.length, 1, 'one clue at first');
     check(t.tv.pub.roundAnswer == null, 'answer hidden');
     for (let i = 1; i <= 3; i++) {
@@ -288,9 +288,9 @@ const tests = {
     same(t.tv.pub.attempts[b.id] ?? 0, 0, 'the other player is untouched');
   },
 
-  async 'perfil: next clue costs points'() {
-    const t = await table('perfil', 2);
-    await start(t, { settings: { perfilGuessMode: 'one_per_tip' } });
+  async 'profile: next clue costs points'() {
+    const t = await table('profile', 2);
+    await start(t, { settings: { profileGuessMode: 'one_per_tip' } });
     const [a] = t.players;
     await a.act('submit_guess', { guess: 'zzz' });
     await a.until('blocked', () => a.priv?.hasGuessedThisTip);
@@ -298,15 +298,15 @@ const tests = {
     await a.until('unblocked by the new clue', () => a.priv && !a.priv.hasGuessedThisTip, 2000);
   },
 
-  async 'detetive: full case'() {
-    const t = await table('detetive', 4);
+  async 'detective: full case'() {
+    const t = await table('detective', 4);
     await start(t);
     await sleep(100);
     const roles = Object.fromEntries(t.players.map((p) => [p.priv.myRole, p]));
-    same(t.players.map((p) => p.priv.myRole).sort(), ['culpado', 'detetive', 'testemunha', 'testemunha'], 'roles dealt');
-    const det = roles.detetive;
+    same(t.players.map((p) => p.priv.myRole).sort(), ['culprit', 'detective', 'witness', 'witness'], 'roles dealt');
+    const det = roles.detective;
     const others = t.players.filter((p) => p !== det);
-    await t.tv.until('investigation', () => t.tv.pub.subPhase === 'investigacao', 13000);
+    await t.tv.until('investigation', () => t.tv.pub.subPhase === 'investigation', 13000);
     await others[0].act('pick_suspect', { suspectId: others[1].id });
     check(!t.tv.pub.currentSuspectId, 'only the detective picks');
     await det.act('pick_suspect', { suspectId: det.id });
@@ -315,45 +315,45 @@ const tests = {
       const s = others[i % others.length];
       await det.act('pick_suspect', { suspectId: s.id });
       await det.act('ask_question', { question: '   ' });
-      check(t.tv.pub.subPhase === 'investigacao', 'blank question refused');
+      check(t.tv.pub.subPhase === 'investigation', 'blank question refused');
       await det.act('ask_question', { question: `Pergunta ${i}?` });
-      await t.tv.until('answer phase', () => t.tv.pub.subPhase === 'resposta');
-      await others[(i + 1) % others.length].act('answer_question', { answer: 'sim' });
-      check(t.tv.pub.subPhase === 'resposta', 'only the suspect answers');
-      await s.act('answer_question', { answer: i % 2 ? 'nao' : 'sim' });
+      await t.tv.until('answer phase', () => t.tv.pub.subPhase === 'answer');
+      await others[(i + 1) % others.length].act('answer_question', { answer: 'yes' });
+      check(t.tv.pub.subPhase === 'answer', 'only the suspect answers');
+      await s.act('answer_question', { answer: i % 2 ? 'no' : 'yes' });
       await t.tv.until('logged', () => t.tv.pub.qaLog.length === i + 1);
     }
-    same(t.tv.pub.subPhase, 'acusacao', 'then the accusation');
+    same(t.tv.pub.subPhase, 'accusation', 'then the accusation');
     for (const c of [t.tv, ...t.players]) {
-      check(!leaks(c, 'culpadoId') && !leaks(c, 'revealData'), 'culprit never public before the verdict');
-      for (const l of c.log.filter((x) => x.event === 'game:private')) check(!('culpadoId' in l.data.privateState), 'nor sent privately');
+      check(!leaks(c, 'culpritId') && !leaks(c, 'revealData'), 'culprit never public before the verdict');
+      for (const l of c.log.filter((x) => x.event === 'game:private')) check(!('culpritId' in l.data.privateState), 'nor sent privately');
     }
-    await det.act('accuse', { accusedId: roles.culpado.id });
-    await t.tv.until('verdict', () => t.tv.pub.subPhase === 'revelacao');
-    check(t.tv.pub.detetiveCorrect, 'caught');
+    await det.act('accuse', { accusedId: roles.culprit.id });
+    await t.tv.until('verdict', () => t.tv.pub.subPhase === 'reveal');
+    check(t.tv.pub.detectiveCorrect, 'caught');
     await t.tv.until('results', () => t.tv.results, 11000);
-    same([t.tv.results.phaseScores[det.id], t.tv.results.phaseScores[roles.culpado.id]], [1000, 0], 'scores');
+    same([t.tv.results.phaseScores[det.id], t.tv.results.phaseScores[roles.culprit.id]], [1000, 0], 'scores');
     await next(t);
     await t.tv.until('over', () => t.tv.over);
     same(t.tv.over.players.find((p) => p.wins).id, det.id, 'detective wins');
   },
 
-  async '3 pistas: teams, buttons and a lost phone'() {
-    const t = await table('tres-pistas', 5);
+  async 'three-clues: teams, buttons and a lost phone'() {
+    const t = await table('three-clues', 5);
     const odd = await t.tv.ask('host:start-game', {});
     check(!odd.ok && /par/.test(odd.error), 'odd table refused');
     t.players.push(await seat(t.code, 'P6', 5));
-    await start(t, { rounds: 1, settings: { pistasTurnMs: 45_000, pistasWords: 5, pistasSkips: 1 } });
-    await t.tv.until('a pair', () => t.tv.pub.subPhase === 'preparar', 12000);
+    await start(t, { rounds: 1, settings: { cluesTurnMs: 45_000, cluesWords: 5, cluesSkips: 1 } });
+    await t.tv.until('a pair', () => t.tv.pub.subPhase === 'prepare', 12000);
     const by = (part) => t.players.find((p) => p.priv?.part === part);
-    await t.tv.until('parts', () => by('mestre') && by('cadeira'));
-    const giver = by('mestre'), chair = by('cadeira');
+    await t.tv.until('parts', () => by('giver') && by('chair'));
+    const giver = by('giver'), chair = by('chair');
     same([giver.id, chair.id], [t.tv.pub.giverId, t.tv.pub.guesserId], 'parts match the TV');
     check(giver.priv.team === chair.priv.team, 'same team');
     for (const c of [t.tv, ...t.players]) check(!leaks(c, 'word'), 'no word before the start');
-    await chair.act('begin'); same(t.tv.pub.subPhase, 'preparar', 'only the giver starts');
+    await chair.act('begin'); same(t.tv.pub.subPhase, 'prepare', 'only the giver starts');
     await giver.act('begin'); await t.tv.until('a word', () => t.tv.pub.word);
-    const go = async (type, who = giver) => { const n = t.tv.pub.wordNo; await who.act(type, { wordNo: n }); await t.tv.until(type, () => t.tv.pub.wordNo !== n || t.tv.pub.subPhase === 'fim_vez'); };
+    const go = async (type, who = giver) => { const n = t.tv.pub.wordNo; await who.act(type, { wordNo: n }); await t.tv.until(type, () => t.tv.pub.wordNo !== n || t.tv.pub.subPhase === 'turn_over'); };
     const stale = t.tv.pub.wordNo;
     await go('correct'); await giver.act('correct', { wordNo: stale });
     await go('skip'); await go('undo'); await go('skip');
@@ -380,16 +380,16 @@ const tests = {
     await t.tv.until('the other team', () => t.tv.pub.turn === 1 && t.tv.pub.turnTeam !== giver.priv.team);
   },
 
-  async '3 pistas: everybody for themselves'() {
-    const t = await table('tres-pistas', 4);
-    await start(t, { rounds: 2, settings: { pistasMode: 'individual', pistasWords: 5 } });
+  async 'three-clues: everybody for themselves'() {
+    const t = await table('three-clues', 4);
+    await start(t, { rounds: 2, settings: { cluesMode: 'individual', cluesWords: 5 } });
     const total = Object.fromEntries(t.players.map((p) => [p.id, 0]));
     for (let turn = 0; turn < 4; turn++) {
-      await t.tv.until(`turn ${turn}`, () => t.tv.pub.subPhase === 'preparar' && t.tv.pub.turn === turn, 12000);
+      await t.tv.until(`turn ${turn}`, () => t.tv.pub.subPhase === 'prepare' && t.tv.pub.turn === turn, 12000);
       const { giverId, guesserId } = t.tv.pub, giver = t.players.find((p) => p.id === giverId);
       await giver.act('begin'); await t.tv.until('a word', () => t.tv.pub.word);
       await sleep(turn * 400);
-      for (let k = 0; k < 5; k++) { const n = t.tv.pub.wordNo; await giver.act('correct', { wordNo: n }); await t.tv.until('next', () => t.tv.pub.wordNo !== n || t.tv.pub.subPhase === 'fim_vez'); }
+      for (let k = 0; k < 5; k++) { const n = t.tv.pub.wordNo; await giver.act('correct', { wordNo: n }); await t.tv.until('next', () => t.tv.pub.wordNo !== n || t.tv.pub.subPhase === 'turn_over'); }
       await t.tv.until('results', () => t.tv.results, 12000);
       const got = t.tv.results.phaseScores;
       check(got[giverId] > 0 && got[giverId] === got[guesserId], 'both earn the same');
@@ -403,11 +403,11 @@ const tests = {
     for (const p of t.tv.over.players) same(p.wins, p.score === best ? 1 : 0, 'trophies');
   },
 
-  async 'guardanapo: live drawing, secret word and lost packets'() {
-    const t = await table('guardanapo', 2);
+  async 'napkin-draw: live drawing, secret word and lost packets'() {
+    const t = await table('napkin-draw', 2);
     check(!(await t.tv.ask('host:start-game', {})).ok, 'two are too few');
     for (const [i, n] of ['P3', 'P4'].entries()) t.players.push(await seat(t.code, n, i + 2));
-    await start(t, { rounds: 1, settings: { guardanapoTurnMs: 60_000, guardanapoCategory: 'animais' } });
+    await start(t, { rounds: 1, settings: { napkinDrawTurnMs: 60_000, napkinDrawCategory: 'animals' } });
     await t.tv.until('somebody to draw', () => t.players.some((p) => p.priv?.words));
     const drawer = t.players.find((p) => p.priv?.words), others = t.players.filter((p) => p !== drawer);
     same([drawer.id, drawer.priv.words.length], [t.tv.pub.drawerId, 3], 'the drawer chooses among three');
@@ -416,7 +416,7 @@ const tests = {
     const draw = (who, from, ops, turn = 0) => who.ask('game:draw', { turn, from, ops });
     same((await draw(drawer, 0, [line(1)])).ok, false, 'no drawing before the word');
     await others[0].act('choose', { index: 0 }); await drawer.act('choose', { index: 1 });
-    await t.tv.until('the clock', () => t.tv.pub.subPhase === 'desenho');
+    await t.tv.until('the clock', () => t.tv.pub.subPhase === 'drawing');
     const paper = (c) => c.log.filter((l) => l.event === 'game:draw').reduce((ops, l) => (l.data.from === 0 ? l.data.ops : [...ops.slice(0, l.data.from), ...l.data.ops]), []);
     same(await draw(drawer, 0, [line(1), line(2)]), { ok: true, count: 2 }, 'accepted');
     same(await draw(drawer, 5, [line(3)]), { ok: false, count: 2 }, 'a gap is noticed');
@@ -440,7 +440,7 @@ const tests = {
     await again.act('guess', { text: word }); same(tv2.pub.hits.length, 0, 'the drawer cannot guess');
     for (const p of others) { await p.act('guess', { text: ` ${word.toUpperCase()}! ` }); await p.until('a hit', () => p.pub.hits.some((h) => h.id === p.id)); }
     for (const c of [t.tv, ...others]) {
-      const early = c.log.slice(0, c.log.findIndex((l) => l.data?.publicState?.subPhase === 'fim' || l.data?.privateState?.word));
+      const early = c.log.slice(0, c.log.findIndex((l) => l.data?.publicState?.subPhase === 'end' || l.data?.privateState?.word));
       check(!JSON.stringify(early).includes(`"${word}"`), `${c.label} was not told the word`);
     }
     await tv2.until('results', () => tv2.results);
@@ -450,7 +450,7 @@ const tests = {
     // The rest of the game, quickly, until the gallery
     const table4 = [again, ...others];
     for (let turn = 1; turn < 4; turn++) {
-      await next(t); await tv2.until(`turn ${turn}`, () => tv2.pub.turn === turn && tv2.pub.subPhase === 'escolha');
+      await next(t); await tv2.until(`turn ${turn}`, () => tv2.pub.turn === turn && tv2.pub.subPhase === 'choosing');
       const d = table4.find((p) => p.id === tv2.pub.drawerId);
       await d.act('choose', { index: 0 }); await d.until('word', () => d.priv?.word);
       if (turn === 1) await draw(d, 0, [line(7)], 1);
@@ -465,15 +465,15 @@ const tests = {
     await tv3.until('the gallery again', () => gallery(tv3)?.length === 2);
   },
 
-  async 'guardanapo: in teams'() {
-    const t = await table('guardanapo', 3), settings = { guardanapoMode: 'grupo', guardanapoTurnMs: 60_000 };
+  async 'napkin-draw: in teams'() {
+    const t = await table('napkin-draw', 3), settings = { napkinDrawMode: 'group', napkinDrawTurnMs: 60_000 };
     const few = await t.tv.ask('host:start-game', { settings }); check(!few.ok && /4/.test(few.error), 'three are too few for teams');
     for (const [i, n] of ['P4', 'P5'].entries()) t.players.push(await seat(t.code, n, i + 3));
     await start(t, { settings });
-    same([t.tv.pub.subPhase, t.tv.pub.totalTurns], ['times', 6], 'both teams draw three times');
+    same([t.tv.pub.subPhase, t.tv.pub.totalTurns], ['teams', 6], 'both teams draw three times');
     const total = [0, 0];
     for (let turn = 0; turn < 2; turn++) {
-      await t.tv.until(`turn ${turn}`, () => t.tv.pub.turn === turn && t.tv.pub.subPhase === 'escolha', 10000);
+      await t.tv.until(`turn ${turn}`, () => t.tv.pub.turn === turn && t.tv.pub.subPhase === 'choosing', 10000);
       const d = t.players.find((p) => p.id === t.tv.pub.drawerId); await d.act('choose', { index: 2 }); await d.until('word', () => d.priv?.word);
       for (const p of t.players) if (p !== d) await p.act('guess', { text: d.priv.word });
       await t.tv.until('results', () => t.tv.results?.publicState.turn === turn);
@@ -487,19 +487,19 @@ const tests = {
     }
   },
 
-  async 'ta-quente: the point stays secret until everybody has guessed'() {
-    const t = await table('ta-quente', 2);
+  async 'hot-or-cold: the target stays secret until everybody has guessed'() {
+    const t = await table('hot-or-cold', 2);
     check(!(await t.tv.ask('host:start-game', {})).ok, 'two are too few'); t.players.push(await seat(t.code, 'P3', 2));
-    await start(t, { rounds: 1, settings: { quenteGuessMs: 20_000 } });
+    await start(t, { rounds: 1, settings: { hotOrColdGuessMs: 20_000 } });
     const total = {};
     for (let turn = 0; turn < 3; turn++) {
-      await t.tv.until(`turn ${turn}`, () => t.tv.pub.turn === turn && t.tv.pub.subPhase === 'dica');
+      await t.tv.until(`turn ${turn}`, () => t.tv.pub.turn === turn && t.tv.pub.subPhase === 'clue');
       const giver = t.players.find((p) => p.id === t.tv.pub.giverId); let [a, b] = t.players.filter((p) => p !== giver);
       await giver.until('the point', () => giver.priv?.target != null); const { target } = giver.priv;
       if (turn === 0) {
         const was = t.tv.pub.cold + t.tv.pub.hot; await giver.act('swap'); await t.tv.until('another pair', () => t.tv.pub.cold + t.tv.pub.hot !== was);
-        await giver.until('one swap only', () => giver.priv.canSwap === false); check(giver.priv.target != null, 'still knows the point');
-        await giver.act('clue', { text: `uns ${target}` }); await a.act('clue', { text: 'eu, eu!' }); same(t.tv.pub.subPhase, 'dica', 'no numbers, no strangers');
+        await giver.until('one swap only', () => giver.priv.canSwap === false); check(giver.priv.target != null, 'still knows the target');
+        await giver.act('clue', { text: `uns ${target}` }); await a.act('clue', { text: 'eu, eu!' }); same(t.tv.pub.subPhase, 'clue', 'no numbers, no strangers');
       }
       const point = giver.priv.target;
       await giver.act('clue', { text: ' sorvete  de ontem ' }); await t.tv.until('the clue', () => t.tv.pub.clue === 'sorvete de ontem');
@@ -509,12 +509,12 @@ const tests = {
         await back.until('own guess', () => back.priv?.myGuess === point); await back.until('the table', () => back.pub);
         const first = (event) => back.log.findIndex((l) => l.event === event); check(first('game:private') < first('game:state'), 'own guess comes before the screen that shows it'); check(back.pub.target === null && back.priv.target === null, 'still a secret'); t.players[t.players.indexOf(a)] = back; a = back;
       }
-      same([t.tv.pub.subPhase, t.tv.pub.guesses], ['palpite', null], 'guesses are nobody else\'s business');
+      same([t.tv.pub.subPhase, t.tv.pub.guesses], ['guess', null], 'guesses are nobody else\'s business');
       await a.act('guess', { value: point, done: true }); await b.act('guess', { value: point > 50 ? 0 : 100, done: true });
-      await t.tv.until('the reveal', () => t.tv.pub.subPhase === 'revelacao'); same(t.tv.pub.target, point, 'now everybody knows');
+      await t.tv.until('the reveal', () => t.tv.pub.subPhase === 'reveal'); same(t.tv.pub.target, point, 'now everybody knows');
       for (const c of [t.tv, a, b]) for (const l of c.log) {
-        if (l.event === 'game:private') check((l.data.privateState ?? l.data.state ?? l.data).target == null || c.log.some((x) => x.data?.publicState?.giverId === c.id), `${c.label} was told the point`);
-        if (l.event === 'game:state' && l.data.publicState.subPhase !== 'revelacao') check(l.data.publicState.target === null && l.data.publicState.guesses === null, 'public before time');
+        if (l.event === 'game:private') check((l.data.privateState ?? l.data.state ?? l.data).target == null || c.log.some((x) => x.data?.publicState?.giverId === c.id), `${c.label} was told the target`);
+        if (l.event === 'game:state' && l.data.publicState.subPhase !== 'reveal') check(l.data.publicState.target === null && l.data.publicState.guesses === null, 'public before time');
       }
       await t.tv.until('results', () => t.tv.results?.publicState.turn === turn, 12_000);
       same([a, b, giver].map((p) => t.tv.results.phaseScores[p.id]), [300, 0, 150], 'points'); for (const [id, n] of Object.entries(t.tv.results.phaseScores)) total[id] = (total[id] ?? 0) + n;
@@ -522,15 +522,15 @@ const tests = {
     }
     await t.tv.until('over', () => t.tv.over);
     for (const p of t.tv.over.players) same(p.score, total[p.id], 'the total adds up');
-    check(t.tv.over.awards.every((x) => x.title && x.detail && x.ids.length) && t.tv.over.awards.some((x) => x.title === 'Na Mosca'), 'little trophies'); check(!('record' in t.tv.over), 'no record here');
+    check(t.tv.over.awards.every((x) => x.title && x.detail && x.ids.length) && t.tv.over.awards.some((x) => x.title === 'Na Mosca'), 'awards'); check(!('record' in t.tv.over), 'no record here');
   },
 
-  async 'ta-quente: in teams'() {
-    const t = await table('ta-quente', 3), settings = { quenteMode: 'grupo' };
+  async 'hot-or-cold: in teams'() {
+    const t = await table('hot-or-cold', 3), settings = { hotOrColdMode: 'group' };
     const few = await t.tv.ask('host:start-game', { settings }); check(!few.ok && /4/.test(few.error), 'three are too few for teams');
     for (const [i, n] of ['P4', 'P5'].entries()) t.players.push(await seat(t.code, n, i + 3));
-    await start(t, { settings }); same([t.tv.pub.subPhase, t.tv.pub.totalTurns], ['times', 6], 'three clues each side');
-    await t.tv.until('clue time', () => t.tv.pub.subPhase === 'dica', 10_000);
+    await start(t, { settings }); same([t.tv.pub.subPhase, t.tv.pub.totalTurns], ['teams', 6], 'three clues each side');
+    await t.tv.until('clue time', () => t.tv.pub.subPhase === 'clue', 10_000);
     const giver = t.players.find((p) => p.id === t.tv.pub.giverId); await giver.until('point', () => giver.priv?.target != null); const { target } = giver.priv;
     await giver.act('clue', { text: 'morno' }); const side = (id) => (t.tv.pub.teams[0].ids.includes(id) ? 0 : 1);
     for (const p of t.players) if (p !== giver) await p.act('guess', { value: side(p.id) === 0 ? target : target > 50 ? 0 : 100, done: true });
@@ -538,11 +538,11 @@ const tests = {
     same([teamPoints, teams.map((x) => x.score)], [[300, 0], [300, 0]], 'the average of each side'); for (const p of t.players) same(t.tv.results.phaseScores[p.id], side(p.id) ? 0 : 300, 'everybody in the team');
   },
 
-  async 'saideira: last one standing, and the pest'() {
-    const t = await table('saideira', 4); await start(t, { rounds: 1, settings: { saideiraLives: 2 } });
+  async 'last-call: last one standing, and the pest'() {
+    const t = await table('last-call', 4); await start(t, { rounds: 1, settings: { lastCallLives: 2 } });
     const [good, , victim, pest] = t.players, seen = new Set(); let thrown = 0, best = 0;
     for (let no = 1; !t.tv.results; no++) {
-      await t.tv.until(`order ${no}`, () => t.tv.pub.no === no && t.tv.pub.subPhase === 'ordem', 9000);
+      await t.tv.until(`order ${no}`, () => t.tv.pub.no === no && t.tv.pub.subPhase === 'order', 9000);
       check(t.tv.pub.challenge === null, 'the task is a surprise'); check(!seen.has(t.tv.pub.kind), 'no task repeats so soon'); seen.add(t.tv.pub.kind);
       const lives = { ...t.tv.pub.lives }, playing = t.players.filter((p) => lives[p.id] > 0);
       if (thrown) check(!pest.priv.canThrow, 'one napkin a round');
@@ -550,67 +550,67 @@ const tests = {
         await pest.until('a napkin', () => pest.priv.canThrow); await good.act('throw', { targetId: victim.id }); await pest.act('throw', { targetId: pest.id }); await pest.act('throw', { targetId: victim.id });
         await pest.until('aim', () => pest.priv.aim === victim.id); same(t.tv.pub.thrown, [], 'nobody is warned'); thrown = no;
       }
-      await t.tv.until('the task', () => t.tv.pub.subPhase === 'valendo'); const c = t.tv.pub.challenge;
+      await t.tv.until('the task', () => t.tv.pub.subPhase === 'live'); const c = t.tv.pub.challenge;
       if (thrown === no) { same(t.tv.pub.thrown, [{ from: pest.id, to: victim.id }], 'one napkin in the air'); await victim.until('the napkin', () => victim.priv.napkinFrom === pest.label); same(good.priv.napkinFrom, null, 'only in one face'); }
       // First only the pest fails, then only the victim, then everybody but one
       const failing = !thrown ? [pest] : thrown === no ? [victim] : playing.filter((p) => p !== good);
-      await sleep(60); for (const p of playing) await p.act('done', { no, ms: p === good ? 20 : 60, value: failing.includes(p) ? (c.kind === 'quieto' ? true : null) : solve(c) });
+      await sleep(60); for (const p of playing) await p.act('done', { no, ms: p === good ? 20 : 60, value: failing.includes(p) ? (c.kind === 'hands_off' ? true : null) : solve(c) });
       await t.tv.until('the verdict', () => t.tv.pub.verdict); const v = t.tv.pub.verdict; if (v.best?.id === good.id) best++;
       same(v.losers.slice().sort(), failing.map((p) => p.id).sort(), 'whoever fails pays'); same(v.back, thrown === no ? [pest.id] : [], 'the pest comes back');
       for (const p of t.players) same(t.tv.pub.lives[p.id], thrown === no && p === pest ? 1 : lives[p.id] - (failing.includes(p) ? 1 : 0), `beers of ${p.label}`);
-      await t.tv.until('what is next', () => t.tv.results || t.tv.pub.no > no || t.tv.pub.subPhase === 'fim', 9000);
-      if (t.tv.pub.subPhase === 'fim') await t.tv.until('results', () => t.tv.results, 9000);
+      await t.tv.until('what is next', () => t.tv.results || t.tv.pub.no > no || t.tv.pub.subPhase === 'end', 9000);
+      if (t.tv.pub.subPhase === 'end') await t.tv.until('results', () => t.tv.results, 9000);
     }
     check(thrown, 'the napkin flew'); same(t.tv.results.publicState.champions, [good.id], 'champion');
     await next(t); await t.tv.until('over', () => t.tv.over); same(t.tv.over.players[0].id, good.id, 'winner');
     const award = (title) => t.tv.over.awards.find((a) => a.title === title)?.ids; same([best ? award('Dedo de Ouro') : [good.id], award('Chato Profissional')], [[good.id], [pest.id]], 'little trophies');
   },
 
-  async 'saideira: two barrels'() {
-    const t = await table('saideira', 4); await start(t, { rounds: 1, settings: { saideiraMode: 'grupo', saideiraLives: 2 } }); same([t.tv.pub.subPhase, t.tv.pub.pools], ['times', [4, 4]], 'two beers each');
+  async 'last-call: two barrels'() {
+    const t = await table('last-call', 4); await start(t, { rounds: 1, settings: { lastCallMode: 'group', lastCallLives: 2 } }); same([t.tv.pub.subPhase, t.tv.pub.pools], ['teams', [4, 4]], 'two beers each');
     for (let no = 1; no <= 2; no++) {
-      await t.tv.until(`task ${no}`, () => t.tv.pub.no === no && t.tv.pub.subPhase === 'valendo', 14_000); const c = t.tv.pub.challenge, [a] = t.tv.pub.teams;
-      for (const p of t.players) await p.act('done', { no, ms: 10, value: a.ids.includes(p.id) ? solve(c) : c.kind === 'quieto' ? true : null });
-      await t.tv.until('verdict', () => t.tv.pub.subPhase === 'placar'); same(t.tv.pub.pools, [4, 4 - 2 * no], 'the barrel empties');
+      await t.tv.until(`task ${no}`, () => t.tv.pub.no === no && t.tv.pub.subPhase === 'live', 14_000); const c = t.tv.pub.challenge, [a] = t.tv.pub.teams;
+      for (const p of t.players) await p.act('done', { no, ms: 10, value: a.ids.includes(p.id) ? solve(c) : c.kind === 'hands_off' ? true : null });
+      await t.tv.until('verdict', () => t.tv.pub.subPhase === 'verdict'); same(t.tv.pub.pools, [4, 4 - 2 * no], 'the barrel empties');
     }
     await t.tv.until('results', () => t.tv.results, 12_000); same([t.tv.results.publicState.wonBy, Object.values(t.tv.results.phaseScores).sort()], [0, [0, 0, 100, 100]], 'the round is theirs');
   },
 
-  async 'sai um chope: shouting, serving and the record'() {
-    const t = await table('sai-um-chope', 3), settings = { chopePace: 'calmo' }; await start(t, { settings });
+  async 'order-up: shouting, serving and the record'() {
+    const t = await table('order-up', 3), settings = { orderUpPace: 'calm' }; await start(t, { settings });
     for (const p of t.players) await p.until('buttons', () => p.priv?.buttons.length === 4); same(new Set(t.players.flatMap((p) => p.priv.buttons)).size, 12, 'every button is somebody\'s alone');
     const serve = async () => { const h = t.players.find((p) => p.priv?.order); if (!h) return sleep(60); const { item, id } = h.priv.order, o = t.players.find((p) => p.priv.buttons.includes(item)); await o.act('press', { item }); await h.until('the next', () => h.priv.order?.id !== id); };
-    await t.tv.until('open', () => t.tv.pub.subPhase === 'valendo', 9000);
+    await t.tv.until('open', () => t.tv.pub.subPhase === 'live', 9000);
     while (t.tv.pub.bars[0].served < 6) await serve(); same(t.tv.pub.bars[0].score, 60, 'ten each in the first shift'); check(t.tv.pub.feed.at(-1).item, 'the TV tells what was served');
     for (const c of [t.tv, ...t.players]) for (const l of c.log) if (l.event === 'game:state') for (const o of l.data.publicState.bars[0].orders) check(!('item' in o), 'the order is not public');
     // Phone drops with an order in hand: nobody pays, and it gets its buttons back
     const [gone] = t.players, had = gone.priv.buttons, left = t.tv.pub.bars[0].patience; gone.drop(); await sleep(400); same([t.tv.pub.bars[0].patience, t.tv.pub.bars[0].orders.some((o) => o.holderId === gone.id)], [left, false], 'nobody pays');
     const back = new Client('back'); await back.ask('room:reconnect', { code: t.code, playerId: gone.id }); await back.until('buttons', () => back.priv?.buttons.length); same(back.priv.buttons, had, 'same buttons'); t.players[0] = back;
     const ruin = async () => { while (!t.tv.results) { for (const p of t.players) { const wanted = t.players.map((x) => x.priv?.order?.item), item = p.priv?.buttons.find((i) => !wanted.includes(i)); if (item !== undefined && !p.priv.frozenMs) await p.act('press', { item }); } await sleep(120); } };
-    await ruin(); same([t.tv.results.publicState.closed, t.tv.results.publicState.subPhase], [true, 'fim'], 'out of patience'); await next(t); await t.tv.until('over', () => t.tv.over);
+    await ruin(); same([t.tv.results.publicState.closed, t.tv.results.publicState.subPhase], [true, 'end'], 'out of patience'); await next(t); await t.tv.until('over', () => t.tv.over);
     const first = t.tv.over.record; check(first.value >= 60 && first.previous === null, 'first record'); for (const p of t.tv.over.players) same(p.score, first.value, 'together');
     // A worse night leaves the record alone
-    check((await t.tv.ask('host:select-game', { gameId: 'sai-um-chope' })).ok, 'again'); await t.tv.until('lobby', () => t.tv.room.phase === 'library'); same(t.tv.room.records, { 'sai-um-chope': first.value }, 'on the wall');
-    await start(t, { settings }); await t.tv.until('open', () => t.tv.pub.subPhase === 'valendo', 9000); await ruin(); await next(t); await t.tv.until('over', () => t.tv.over);
-    check(t.tv.over.record.previous === first.value && t.tv.over.record.value < first.value, 'not beaten'); same(t.tv.room.records['sai-um-chope'], first.value, 'still on the wall');
+    check((await t.tv.ask('host:select-game', { gameId: 'order-up' })).ok, 'again'); await t.tv.until('lobby', () => t.tv.room.phase === 'library'); same(t.tv.room.records, { 'order-up': first.value }, 'on the wall');
+    await start(t, { settings }); await t.tv.until('open', () => t.tv.pub.subPhase === 'live', 9000); await ruin(); await next(t); await t.tv.until('over', () => t.tv.over);
+    check(t.tv.over.record.previous === first.value && t.tv.over.record.value < first.value, 'not beaten'); same(t.tv.room.records['order-up'], first.value, 'still on the wall');
   },
 
-  async 'sai um chope: two bars'() {
-    const t = await table('sai-um-chope', 3), settings = { chopeMode: 'rivais' }; const few = await t.tv.ask('host:start-game', { settings }); check(!few.ok && /4/.test(few.error), 'three are too few');
-    t.players.push(await seat(t.code, 'P4', 3)); await start(t, { settings }); same([t.tv.pub.subPhase, t.tv.pub.bars.map((b) => b.ids.length)], ['times', [2, 2]], 'two crews');
-    await t.tv.until('open', () => t.tv.pub.subPhase === 'valendo', 16_000); const crew = (k) => t.players.filter((p) => t.tv.pub.bars[k].ids.includes(p.id));
+  async 'order-up: two bars'() {
+    const t = await table('order-up', 3), settings = { orderUpMode: 'rivals' }; const few = await t.tv.ask('host:start-game', { settings }); check(!few.ok && /4/.test(few.error), 'three are too few');
+    t.players.push(await seat(t.code, 'P4', 3)); await start(t, { settings }); same([t.tv.pub.subPhase, t.tv.pub.bars.map((b) => b.ids.length)], ['teams', [2, 2]], 'two crews');
+    await t.tv.until('open', () => t.tv.pub.subPhase === 'live', 16_000); const crew = (k) => t.players.filter((p) => t.tv.pub.bars[k].ids.includes(p.id));
     while (!t.tv.pub.bars[0].closedMs) for (const p of crew(0)) { const wanted = crew(0).map((x) => x.priv?.order?.item), item = p.priv?.buttons.find((i) => !wanted.includes(i)); if (item !== undefined && !p.priv.frozenMs) await p.act('press', { item }); await sleep(100); }
     const h = crew(1).find((p) => p.priv.order); if (h) await crew(1).find((p) => p.priv.buttons.includes(h.priv.order.item)).act('press', { item: h.priv.order.item });
-    same([t.tv.pub.subPhase, t.tv.pub.bars[0].orders.length], ['valendo', 0], 'the other bar goes on'); await t.tv.until('open again', () => !t.tv.pub.bars[0].closedMs, 11_000); check(t.tv.pub.bars[0].patience >= t.tv.pub.bars[0].maxPatience - 1, 'everybody calm again');
+    same([t.tv.pub.subPhase, t.tv.pub.bars[0].orders.length], ['live', 0], 'the other bar goes on'); await t.tv.until('open again', () => !t.tv.pub.bars[0].closedMs, 11_000); check(t.tv.pub.bars[0].patience >= t.tv.pub.bars[0].maxPatience - 1, 'everybody calm again');
     check((await t.tv.ask('host:cancel-game')).ok, 'stops half way'); await t.tv.until('lobby', () => t.tv.room.phase === 'library'); same(t.tv.room.records, {}, 'no record for half a game');
   },
 
-  async 'aldeia: secrets, spirits and a vote'() {
+  async 'sleeping-village: secrets, spirits and a vote'() {
     const { t, by, all } = await village();
-    const wolf = by('lobo')[0], teller = by('cartomante')[0], [v1] = by('aldeao');
+    const wolf = by('wolf')[0], seer = by('seer')[0], [v1] = by('villager');
     const night = async (victim, asked) => {
-      await t.tv.until('night', () => t.tv.pub.subPhase === 'noite', 15000);
-      for (const p of all.filter((x) => t.tv.pub.aliveIds.includes(x.id))) await p.act('pick', { targetId: p === wolf ? victim.id : p === teller ? asked.id : wolf.id });
+      await t.tv.until('night', () => t.tv.pub.subPhase === 'night', 15000);
+      for (const p of all.filter((x) => t.tv.pub.aliveIds.includes(x.id))) await p.act('pick', { targetId: p === wolf ? victim.id : p === seer ? asked.id : wolf.id });
     };
     await night(v1, wolf);
     await t.tv.until('the news', () => t.tv.pub.news);
@@ -626,33 +626,33 @@ const tests = {
       await t.tv.until('debate', () => t.tv.pub.subPhase === 'debate', 15000);
       const living = all.filter((x) => t.tv.pub.aliveIds.includes(x.id));
       for (const p of living) await p.act('ready');
-      await t.tv.until('vote', () => t.tv.pub.subPhase === 'votacao');
-      await v1.act('vote', { targetId: teller.id });
+      await t.tv.until('vote', () => t.tv.pub.subPhase === 'voting');
+      await v1.act('vote', { targetId: seer.id });
       for (const p of living) await p.act('vote', { targetId: pick(p) });
     };
     await vote(() => null);
-    await t.tv.until('nobody leaves', () => t.tv.pub.news?.cause === 'voto');
+    await t.tv.until('nobody leaves', () => t.tv.pub.news?.cause === 'vote');
     same([t.tv.pub.news.victim, t.tv.pub.dead.length], [null, 1], 'no agreement, and the dead cannot vote');
-    await night(by('aldeao')[1], wolf);
+    await night(by('villager')[1], wolf);
     await v1.until('question', () => v1.priv.spiritQuestion?.targetId === wolf.id);
     await v1.act('answer', { yes: true });
-    await teller.until('reading', () => teller.priv.readings.length);
-    same(teller.priv.readings[0], { targetId: wolf.id, targetName: wolf.label, yes: 1, no: 0 }, 'the dead spoke');
-    for (const p of all) if (p !== teller && p !== v1) check(!(p.priv.readings ?? []).length, 'only the teller hears it');
-    await vote((p) => (p === wolf ? teller.id : wolf.id));
+    await seer.until('reading', () => seer.priv.readings.length);
+    same(seer.priv.readings[0], { targetId: wolf.id, targetName: wolf.label, yes: 1, no: 0 }, 'the dead spoke');
+    for (const p of all) if (p !== seer && p !== v1) check(!(p.priv.readings ?? []).length, 'only the seer hears it');
+    await vote((p) => (p === wolf ? seer.id : wolf.id));
     await t.tv.until('the village wins', () => t.tv.pub.winner, 15000);
-    same(t.tv.pub.winner, 'aldeia', 'winner');
+    same(t.tv.pub.winner, 'village', 'winner');
     await t.tv.until('results', () => t.tv.results, 12000);
-    for (const p of all) same(t.tv.results.phaseScores[p.id], ['lobo', 'bobo'].includes(p.role) ? 0 : 1000, `${p.role} points`);
+    for (const p of all) same(t.tv.results.phaseScores[p.id], ['wolf', 'fool'].includes(p.role) ? 0 : 1000, `${p.role} points`);
   },
 
-  async 'aldeia: the fool wins by dying'() {
+  async 'sleeping-village: the fool wins by dying'() {
     const { t, by, all } = await village();
-    const fool = by('bobo')[0];
-    await t.tv.until('night', () => t.tv.pub.subPhase === 'noite', 15000);
+    const fool = by('fool')[0];
+    await t.tv.until('night', () => t.tv.pub.subPhase === 'night', 15000);
     for (const p of all) await p.act('pick', { targetId: p === fool ? all.find((x) => x !== fool).id : fool.id });
     await t.tv.until('the end', () => t.tv.pub.winner, 20000);
-    same(t.tv.pub.winner, 'bobo', 'winner');
+    same(t.tv.pub.winner, 'fool', 'winner');
     await t.tv.until('results', () => t.tv.results, 12000);
     for (const p of all) same(t.tv.results.phaseScores[p.id], p === fool ? 1000 : 0, `${p.role} points`);
     await next(t);

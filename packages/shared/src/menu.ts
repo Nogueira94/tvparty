@@ -1,21 +1,21 @@
-/** What the bar of "Sai um Chope!" serves. Families sound alike on purpose. */
+/** What the bar of Order Up serves. Families sound alike on purpose. */
 export interface MenuItem { id: number; name: string; base: MenuBase; mark: MenuMark }
 
 const FAMILIES = {
-  caipirinha: [['Caipirinha de limão', 'limao'], ['Caipirinha de lima', 'lima'], ['Caipirinha de morango', 'morango'], ['Caipirinha de maracujá', 'maracuja'], ['Caipirinha de caju', 'caju'], ['Caipirinha de abacaxi', 'abacaxi']],
-  caipiroska: [['Caipiroska de limão', 'limao'], ['Caipiroska de lima', 'lima'], ['Caipiroska de morango', 'morango'], ['Caipiroska de maracujá', 'maracuja'], ['Caipiroska de kiwi', 'kiwi']],
-  suco: [['Suco de laranja', 'laranja'], ['Suco de lima', 'lima'], ['Suco de limão', 'limao'], ['Suco de maracujá', 'maracuja'], ['Suco de manga', 'manga'], ['Suco de caju', 'caju']],
-  agua: [['Água com gás', 'gas'], ['Água sem gás', 'nada'], ['Água de coco', 'coco'], ['Água da torneira', 'torneira']],
-  limonada: [['Limonada', 'limao'], ['Limonada suíça', 'leite'], ['Limonada sem limão', 'nada'], ['Limonada com gás', 'gas']],
-  chope: [['Chope claro', 'sol'], ['Chope escuro', 'lua'], ['Chope de vinho', 'uva'], ['Chope sem espuma', 'nada']],
-  cafe: [['Café com leite', 'leite'], ['Café com açúcar', 'acucar'], ['Café sem açúcar', 'nada'], ['Café com canela', 'canela']],
-  pastel: [['Pastel de queijo', 'queijo'], ['Pastel de carne', 'carne'], ['Pastel de palmito', 'palmito'], ['Pastel de camarão', 'camarao'], ['Pastel de vento', 'vento'], ['Pastel de pizza', 'tomate']],
-  coxinha: [['Coxinha de frango', 'frango'], ['Coxinha de queijo', 'queijo'], ['Coxinha de camarão', 'camarao'], ['Coxinha sem recheio', 'nada']],
-  espetinho: [['Espetinho de carne', 'carne'], ['Espetinho de frango', 'frango'], ['Espetinho de queijo', 'queijo'], ['Espetinho de coração', 'coracao'], ['Espetinho de linguiça', 'linguica'], ['Espetinho de legumes', 'tomate']],
-  porcao: [['Porção de batata', 'batata'], ['Porção de mandioca', 'mandioca'], ['Porção de linguiça', 'linguica'], ['Porção de azeitona', 'azeitona'], ['Porção de camarão', 'camarao'], ['Porção de amendoim', 'amendoim']],
-  pao: [['Pão de queijo', 'queijo'], ['Pão de alho', 'alho'], ['Pão com ovo', 'ovo'], ['Pão com linguiça', 'linguica'], ['Pão com nada', 'nada']],
-  caldinho: [['Caldinho de feijão', 'feijao'], ['Caldinho de mandioca', 'mandioca'], ['Caldinho de abóbora', 'abobora'], ['Caldinho de peixe', 'peixe'], ['Caldinho de camarão', 'camarao']],
-  pudim: [['Pudim de leite', 'leite'], ['Pudim de coco', 'coco'], ['Pudim de abóbora', 'abobora']],
+  caipirinha: [['Caipirinha de limão', 'lemon'], ['Caipirinha de lima', 'lime'], ['Caipirinha de morango', 'strawberry'], ['Caipirinha de maracujá', 'passion_fruit'], ['Caipirinha de caju', 'cashew'], ['Caipirinha de abacaxi', 'pineapple']],
+  caipiroska: [['Caipiroska de limão', 'lemon'], ['Caipiroska de lima', 'lime'], ['Caipiroska de morango', 'strawberry'], ['Caipiroska de maracujá', 'passion_fruit'], ['Caipiroska de kiwi', 'kiwi']],
+  juice: [['Suco de laranja', 'orange'], ['Suco de lima', 'lime'], ['Suco de limão', 'lemon'], ['Suco de maracujá', 'passion_fruit'], ['Suco de manga', 'mango'], ['Suco de caju', 'cashew']],
+  water: [['Água com gás', 'bubbles'], ['Água sem gás', 'nothing'], ['Água de coco', 'coconut'], ['Água da torneira', 'tap']],
+  lemonade: [['Limonada', 'lemon'], ['Limonada suíça', 'milk'], ['Limonada sem limão', 'nothing'], ['Limonada com gás', 'bubbles']],
+  beer: [['Chope claro', 'sun'], ['Chope escuro', 'moon'], ['Chope de vinho', 'grape'], ['Chope sem espuma', 'nothing']],
+  coffee: [['Café com leite', 'milk'], ['Café com açúcar', 'sugar'], ['Café sem açúcar', 'nothing'], ['Café com canela', 'cinnamon']],
+  pastry: [['Pastel de queijo', 'cheese'], ['Pastel de carne', 'meat'], ['Pastel de palmito', 'palm_heart'], ['Pastel de camarão', 'shrimp'], ['Pastel de vento', 'wind'], ['Pastel de pizza', 'tomato']],
+  croquette: [['Coxinha de frango', 'chicken'], ['Coxinha de queijo', 'cheese'], ['Coxinha de camarão', 'shrimp'], ['Coxinha sem recheio', 'nothing']],
+  skewer: [['Espetinho de carne', 'meat'], ['Espetinho de frango', 'chicken'], ['Espetinho de queijo', 'cheese'], ['Espetinho de coração', 'heart'], ['Espetinho de linguiça', 'sausage'], ['Espetinho de legumes', 'tomato']],
+  snack_plate: [['Porção de batata', 'potato'], ['Porção de mandioca', 'cassava'], ['Porção de linguiça', 'sausage'], ['Porção de azeitona', 'olive'], ['Porção de camarão', 'shrimp'], ['Porção de amendoim', 'peanut']],
+  bread: [['Pão de queijo', 'cheese'], ['Pão de alho', 'garlic'], ['Pão com ovo', 'egg'], ['Pão com linguiça', 'sausage'], ['Pão com nada', 'nothing']],
+  broth: [['Caldinho de feijão', 'beans'], ['Caldinho de mandioca', 'cassava'], ['Caldinho de abóbora', 'pumpkin'], ['Caldinho de peixe', 'fish'], ['Caldinho de camarão', 'shrimp']],
+  flan: [['Pudim de leite', 'milk'], ['Pudim de coco', 'coconut'], ['Pudim de abóbora', 'pumpkin']],
 } as const;
 
 export type MenuBase = keyof typeof FAMILIES;

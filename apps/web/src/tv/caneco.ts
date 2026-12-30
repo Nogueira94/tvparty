@@ -1,14 +1,14 @@
 import { create } from 'zustand';
-import type { MascoteAnimName } from '../shared/mascote/Mascote.tsx';
+import type { MascotAnimName } from '../shared/mascot/Mascot.tsx';
 
 /** What the host of the bar is doing and saying. Anyone on the TV can cue him. */
-interface CanecoState { anim: MascoteAnimName; text: string | null; cue: number }
+interface CanecoState { anim: MascotAnimName; text: string | null; cue: number }
 
-export const useCaneco = create<CanecoState>(() => ({ anim: 'parado', text: null, cue: 0 }));
+export const useCaneco = create<CanecoState>(() => ({ anim: 'idle', text: null, cue: 0 }));
 
 let quiet: ReturnType<typeof setTimeout>;
 
-export function cue(anim: MascoteAnimName, text: string | null = null, holdMs = 4500): void {
+export function cue(anim: MascotAnimName, text: string | null = null, holdMs = 4500): void {
   clearTimeout(quiet);
   useCaneco.setState((s) => ({ anim, text, cue: s.cue + 1 }));
   if (text) quiet = setTimeout(() => useCaneco.setState({ text: null }), holdMs);

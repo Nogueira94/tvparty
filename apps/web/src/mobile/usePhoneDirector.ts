@@ -9,8 +9,8 @@ export function usePhoneDirector(): void {
     if (s.countdown === 0 && prev.countdown !== 0) buzz(40);
     if (s.phaseResults && !prev.phaseResults && s.phaseResults.phaseScores[me] !== undefined) {
       const { gameId, phaseScores } = s.phaseResults;
-      if (gameId === 'mega-senha' && !phaseScores[me]) return;
-      if (gameId === 'saideira' || gameId === 'sai-um-chope') return; // already told, task by task
+      if (gameId === 'code-breaker' && !phaseScores[me]) return;
+      if (gameId === 'last-call' || gameId === 'order-up') return; // already told, task by task
       if (phaseScores[me]! > 0) { sfx.correct(); buzz([30, 40, 80]); }
       else if (gameId === 'quiz-battle') { sfx.wrong(); buzz(200); }
     }

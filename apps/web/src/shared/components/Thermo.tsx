@@ -22,8 +22,8 @@ export function Thermo({ cold, hot, height, big = false, gap = 1.1, children }: 
         {children}
       </div>
       <div className={`relative flex items-start justify-between font-display leading-none ${big ? 'gap-10 px-2' : 'gap-4'} ${label}`} style={{ marginTop: `${big ? gap : 0.75}rem` }}>
-        <span className={`flex max-w-[48%] gap-[0.25em] text-left text-ciano ${stack} ${big ? '' : 'items-start landscape:flex-row landscape:items-center'}`} data-testid="frio"><Icon name="frio" size={big ? 2.8 : 1.25} />{cold}</span>
-        <span className={`flex max-w-[48%] gap-[0.25em] text-right text-[#FF8A6B] ${big ? 'flex-row-reverse items-center' : 'flex-col items-end landscape:flex-row-reverse landscape:items-center'}`} data-testid="quente"><Icon name="fogo" size={big ? 2.8 : 1.25} />{hot}</span>
+        <span className={`flex max-w-[48%] gap-[0.25em] text-left text-cyan ${stack} ${big ? '' : 'items-start landscape:flex-row landscape:items-center'}`} data-testid="cold"><Icon name="frio" size={big ? 2.8 : 1.25} />{cold}</span>
+        <span className={`flex max-w-[48%] gap-[0.25em] text-right text-[#FF8A6B] ${big ? 'flex-row-reverse items-center' : 'flex-col items-end landscape:flex-row-reverse landscape:items-center'}`} data-testid="hot"><Icon name="fire" size={big ? 2.8 : 1.25} />{hot}</span>
       </div>
     </div>
   );

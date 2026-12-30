@@ -8,7 +8,7 @@ import { Caneco } from '../components/Caneco.tsx';
 import { GAME_COUNTER } from '../components/GameFrame.tsx';
 
 /** Seconds before the TV moves on by itself; long enough to read, short enough to keep the pace. */
-const AUTO_NEXT: Record<string, number> = { 'quiz-battle': 10, perfil: 10, 'mega-senha': 5, detetive: 15, 'tres-pistas': 8, guardanapo: 9, saideira: 6, 'sai-um-chope': 4, 'ta-quente': 9, 'aldeia-dorme': 20 };
+const AUTO_NEXT: Record<string, number> = { 'quiz-battle': 10, profile: 10, 'code-breaker': 5, detective: 15, 'three-clues': 8, 'napkin-draw': 9, 'last-call': 6, 'order-up': 4, 'hot-or-cold': 9, 'sleeping-village': 20 };
 
 export default function GameScreen() {
   const gameState = useRoomStore((s) => s.gameState);

@@ -37,7 +37,7 @@ export function Scoreboard({ results }: { results: GamePhaseResultsPayload }) {
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ delay: 0.35 }}
-                className={`font-display ${dense ? 'text-xl' : 'text-2xl'} ${leads(p) ? 'text-ink/70' : 'text-lima'}`}
+                className={`font-display ${dense ? 'text-xl' : 'text-2xl'} ${leads(p) ? 'text-ink/70' : 'text-lime'}`}
               >
                 +{delta(p.id)}
               </motion.span>

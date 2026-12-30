@@ -35,7 +35,7 @@ export function Gallery({ items, onClose }: { items: GalleryItem[]; onClose: () 
             <p className={`mt-1.5 truncate text-center font-display leading-tight text-beer ${big ? 'text-5xl' : 'text-3xl'}`}>{g.word}</p>
             <p className="flex items-center justify-center gap-2 text-2xl leading-tight">
               <span className="truncate">{g.playerName}</span>
-              <span className={`flex shrink-0 items-center gap-1 font-bold ${g.hits ? 'text-lima' : 'text-lilac'}`}><Icon name={g.hits ? 'check' : 'cross'} size={1.2} label={g.hits === 1 ? 'pessoa acertou' : 'pessoas acertaram'} />{g.hits}</span>
+              <span className={`flex shrink-0 items-center gap-1 font-bold ${g.hits ? 'text-lime' : 'text-lilac'}`}><Icon name={g.hits ? 'check' : 'cross'} size={1.2} label={g.hits === 1 ? 'pessoa acertou' : 'pessoas acertaram'} />{g.hits}</span>
             </p>
           </motion.li>
         ))}

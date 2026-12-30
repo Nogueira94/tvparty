@@ -8,7 +8,7 @@ import { useRoomStore } from '../../stores/room.store.ts';
 import { Button } from '../../shared/components/Button.tsx';
 import { AvatarPicker } from '../../shared/components/Avatar.tsx';
 import { Logo } from '../../shared/components/Logo.tsx';
-import { MascoteSimple } from '../../shared/mascote/Mascote.tsx';
+import { MascotSimple } from '../../shared/mascot/Mascot.tsx';
 import { sfx } from '../../audio/sound.ts';
 
 const remembered = () => { try { return localStorage.getItem('tvpg:name') ?? ''; } catch { return ''; } };
@@ -43,12 +43,12 @@ export default function JoinScreen() {
     });
   }
 
-  const alert = error && <p role="alert" className="mx-1 bg-brasa px-4 py-2 text-center text-base font-bold leading-snug text-ink">{error}</p>;
+  const alert = error && <p role="alert" className="mx-1 bg-ember px-4 py-2 text-center text-base font-bold leading-snug text-ink">{error}</p>;
 
   if (step === 'code') {
     return (
       <form className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-5 py-6" onSubmit={(e) => { e.preventDefault(); if (code.length === 4) { setError(null); sfx.tap(); setStep('who'); } }}>
-        <div className="flex flex-col items-center"><Logo size={2.5} /><MascoteSimple anim="acenando" size={9} /></div>
+        <div className="flex flex-col items-center"><Logo size={2.5} /><MascotSimple anim="waving" size={9} /></div>
         <div className="flex w-full max-w-sm flex-col gap-3">
           <label htmlFor="code" className="text-center text-xl font-semibold">Qual é o código na TV?</label>
           <input id="code" value={code} autoFocus autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABCD"

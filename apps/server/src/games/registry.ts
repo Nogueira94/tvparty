@@ -1,26 +1,26 @@
 import type { GameDefinition, GameInfo } from '@tv-party-games/shared';
 import { quizBattleDefinition } from './quiz-battle/definition.js';
-import { megaSenhaDefinition } from './mega-senha/definition.js';
-import { perfilDefinition } from './perfil/definition.js';
-import { detetiveDefinition } from './detetive/definition.js';
-import { tresPistasDefinition } from './tres-pistas/definition.js';
-import { guardanapoDefinition } from './guardanapo/definition.js';
-import { saideiraDefinition } from './saideira/definition.js';
-import { saiUmChopeDefinition } from './sai-um-chope/definition.js';
-import { taQuenteDefinition } from './ta-quente/definition.js';
-import { aldeiaDormeDefinition } from './aldeia-dorme/definition.js';
+import { codeBreakerDefinition } from './code-breaker/definition.js';
+import { profileDefinition } from './profile/definition.js';
+import { detectiveDefinition } from './detective/definition.js';
+import { threeCluesDefinition } from './three-clues/definition.js';
+import { napkinDrawDefinition } from './napkin-draw/definition.js';
+import { lastCallDefinition } from './last-call/definition.js';
+import { orderUpDefinition } from './order-up/definition.js';
+import { hotOrColdDefinition } from './hot-or-cold/definition.js';
+import { sleepingVillageDefinition } from './sleeping-village/definition.js';
 
 const games: GameDefinition[] = [
   quizBattleDefinition as GameDefinition,
-  megaSenhaDefinition as GameDefinition,
-  perfilDefinition as GameDefinition,
-  detetiveDefinition as GameDefinition,
-  tresPistasDefinition as GameDefinition,
-  guardanapoDefinition as GameDefinition,
-  saideiraDefinition as GameDefinition,
-  saiUmChopeDefinition as GameDefinition,
-  taQuenteDefinition as GameDefinition,
-  aldeiaDormeDefinition as GameDefinition,
+  codeBreakerDefinition as GameDefinition,
+  profileDefinition as GameDefinition,
+  detectiveDefinition as GameDefinition,
+  threeCluesDefinition as GameDefinition,
+  napkinDrawDefinition as GameDefinition,
+  lastCallDefinition as GameDefinition,
+  orderUpDefinition as GameDefinition,
+  hotOrColdDefinition as GameDefinition,
+  sleepingVillageDefinition as GameDefinition,
 ];
 
 export const gameRegistry = new Map<string, GameDefinition>(

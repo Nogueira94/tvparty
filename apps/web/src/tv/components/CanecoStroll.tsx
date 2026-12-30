@@ -7,7 +7,7 @@ const STAGE = 120; // rem
 const SPEED = 8.5; // rem per second: matches his steps, so the feet don't slide
 const TALK_MS = 4500;
 const REST_MS = 2200;
-const REST = ['acenando', 'joinha', 'piscando', 'dancando', 'sorrindo'] as const;
+const REST = ['waving', 'thumbs_up', 'winking', 'dancing', 'smiling'] as const;
 
 /** Caneco walking up and down the counter. He stops whenever he has something to say. */
 export function CanecoStroll({ size, bottom }: { size: number; bottom: number }) {
@@ -63,7 +63,7 @@ export function CanecoStroll({ size, bottom }: { size: number; bottom: number })
   }, [cues]);
 
   return (
-    <motion.div className="pointer-events-none absolute left-0" style={{ bottom: `${bottom}rem`, transform }} data-testid="caneco-passeando">
+    <motion.div className="pointer-events-none absolute left-0" style={{ bottom: `${bottom}rem`, transform }} data-testid="caneco-stroll">
       <Caneco size={size} walking={walking} bubble={half === 'right' ? 'left' : 'right'} />
     </motion.div>
   );

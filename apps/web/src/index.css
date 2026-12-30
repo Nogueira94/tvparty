@@ -54,7 +54,7 @@
   .px-foam { --bg: #FFF4DC; @apply text-ink; }
   .px-night { --bg: #271246; }
   .px-beer { --bg: #FFB51F; --drop: #A8560A; @apply text-ink; }
-  .px-lima { --bg: #8BE06A; --drop: #3C7A26; @apply text-ink; }
+  .px-lime { --bg: #8BE06A; --drop: #3C7A26; @apply text-ink; }
 
   /* Pressable boxes: they sink when pressed and light up for the TV remote */
   .press { transition: transform 70ms steps(2), filter 120ms; }

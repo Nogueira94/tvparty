@@ -1,13 +1,13 @@
-/** Ferramentas dos testes de navegador: uma TV, vários celulares e um fiscal de layout. */
+/** Tools for the browser tests: a TV, several phones and a layout inspector. */
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
 
 const { io } = createRequire(new URL('../apps/web/package.json', import.meta.url))('socket.io-client');
 
-export const BASE = process.env.BASE_URL ?? 'http://localhost:3001'; // produção: um servidor só
-export const DEV = process.env.DEV_URL ?? 'http://localhost:5173';   // Vite: permite montar telas sem jogar
-const SHOTS = new URL('./capturas/', import.meta.url).pathname;
+export const BASE = process.env.BASE_URL ?? 'http://localhost:3001'; // production: a single server
+export const DEV = process.env.DEV_URL ?? 'http://localhost:5173';   // Vite: allows building screens without playing
+const SHOTS = new URL('./screenshots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
 export const FACES = ['Chef', 'Ninja', 'Rei', 'Unicórnio', 'Pirata', 'Dragão', 'Barman', 'Fantasma'];
@@ -21,18 +21,18 @@ export function ok(value, what) {
   passed++;
 }
 
-/** Roda um cenário: fecha tudo no fim e falha se a página reclamou de algo no console. */
+/** Runs a scenario: closes everything at the end and fails if a page complained in the console. */
 export async function scenario(name, run) {
   try {
     browser = await launch();
     await run();
-    if (errors.length) throw new Error(`erros no console:\n  ${[...new Set(errors)].join('\n  ')}`);
-    console.log(`${name}: ${passed} verificações`);
+    if (errors.length) throw new Error(`console errors:\n  ${[...new Set(errors)].join('\n  ')}`);
+    console.log(`${name}: ${passed} checks`);
   } catch (e) {
     for (const [i, c] of (browser?.contexts() ?? []).entries()) {
-      for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}falha-${name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {});
+      for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}failure-${name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {});
     }
-    console.log(`FALHOU ${name}: ${e.stack ?? e}`);
+    console.log(`FAIL ${name}: ${e.stack ?? e}`);
     process.exitCode = 1;
   } finally {
     await browser?.close();
@@ -40,7 +40,7 @@ export async function scenario(name, run) {
   }
 }
 
-/** Usa BROWSER_CHANNEL, ou o primeiro que existir: Edge, Chrome, Chromium do Playwright. */
+/** Uses BROWSER_CHANNEL, or the first one found: Edge, Chrome, the Chromium of Playwright. */
 export async function launch() {
   const wanted = process.env.BROWSER_CHANNEL;
   let last;
@@ -57,7 +57,7 @@ function watch(page, label) {
   page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
   page.on('console', (m) => {
     const bad = m.type() === 'error' || (m.type() === 'warning' && !/Router Future|vibrate/.test(m.text()));
-    // Ler o desenho e cortar a rede são coisas dos testes, não do jogo
+    // Reading the drawing and cutting the network are done by the tests, not by the game
     if (bad && !/willReadFrequently|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(`${label}: ${m.text().slice(0, 240)}`);
   });
 }
@@ -93,7 +93,7 @@ export async function phone(code, i, { w = 390, h = 844, name = NAMES[i] } = {})
 }
 export const phones = (code, n) => Promise.all(Array.from({ length: n }, (_, i) => phone(code, i)));
 
-/** Um jogador sem tela, para encher a sala. */
+/** A player without a screen, to fill the room. */
 export async function bot(code, name) {
   const s = io(BASE, { transports: ['websocket'], forceNew: true });
   const r = await new Promise((res) => s.emit('room:join', { code, name, avatarId: 'beer' }, res));
@@ -106,12 +106,12 @@ export const start = (tv) => tv.getByRole('button', { name: 'Começar' }).click(
 export const next = (tv) => tv.getByRole('button', { name: 'Próxima' }).click();
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** A primeira página em que o texto aparece. */
+/** The first page where the text shows up. */
 export async function whoSees(pages, text, ms = 12_000) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(100)) {
     for (const p of pages) if (await p.getByText(text).first().isVisible()) return p;
   }
-  throw new Error(`ninguém viu ${text}`);
+  throw new Error(`nobody saw ${text}`);
 }
 
 /**
@@ -131,7 +131,7 @@ export async function recorder(page, patterns) {
   };
 }
 
-/** Procura texto cortado, coisas fora da tela e, na TV, letra pequena demais para o sofá. */
+/** Looks for cut-off text, things outside the screen and, on the TV, text too small for the couch. */
 export const audit = (page, label) => page.evaluate((label) => {
   const W = innerWidth, H = innerHeight, out = [];
   const tv = document.documentElement.classList.contains('tv');
@@ -148,16 +148,16 @@ export const audit = (page, label) => page.evaluate((label) => {
     }
     const text = (e.innerText || e.placeholder || e.getAttribute('aria-label') || '').slice(0, 40).replace(/\n/g, '/');
     const lim = box ?? { left: 0, top: 0, right: W, bottom: H };
-    if (!scroll && (r.left < lim.left - 1 || r.top < lim.top - 1 || r.right > lim.right + 1 || r.bottom > lim.bottom + 1)) out.push(`${label}: fora da tela "${text}"`);
-    if (own && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && s.display !== 'inline' && !String(e.className).includes('truncate')) out.push(`${label}: cortado "${text}"`);
-    if (tv && own && parseFloat(s.fontSize) < (W / 120) * 1.2) out.push(`${label}: letra pequena "${text}"`);
+    if (!scroll && (r.left < lim.left - 1 || r.top < lim.top - 1 || r.right > lim.right + 1 || r.bottom > lim.bottom + 1)) out.push(`${label}: off screen "${text}"`);
+    if (own && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && s.display !== 'inline' && !String(e.className).includes('truncate')) out.push(`${label}: cut off "${text}"`);
+    if (tv && own && parseFloat(s.fontSize) < (W / 120) * 1.2) out.push(`${label}: text too small "${text}"`);
   }
-  // Botões e títulos não podem se sobrepor
+  // Buttons and headings must not overlap
   const solid = [...document.querySelectorAll('button,h1,h2,input')].filter((e) => e.offsetParent && !e.closest('[aria-hidden=true]')).map((e) => [e, e.getBoundingClientRect()]);
   for (const [i, [a, x]] of solid.entries()) for (const [b, y] of solid.slice(i + 1)) {
     if (a.contains(b) || b.contains(a)) continue;
     const over = Math.min(x.right, y.right) - Math.max(x.left, y.left), down = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-    if (over > 4 && down > 4 && document.elementsFromPoint(Math.max(x.left, y.left) + over / 2, Math.max(x.top, y.top) + down / 2).includes(a)) out.push(`${label}: sobrepostos "${a.innerText?.slice(0, 20)}" e "${b.innerText?.slice(0, 20)}"`);
+    if (over > 4 && down > 4 && document.elementsFromPoint(Math.max(x.left, y.left) + over / 2, Math.max(x.top, y.top) + down / 2).includes(a)) out.push(`${label}: overlapping "${a.innerText?.slice(0, 20)}" and "${b.innerText?.slice(0, 20)}"`);
   }
   return [...new Set(out)];
 }, label);

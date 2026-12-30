@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Mascote, useMascoteState } from '../../shared/mascote/Mascote.tsx';
+import { Mascot, useMascotState } from '../../shared/mascot/Mascot.tsx';
 import { useCaneco } from '../caneco.ts';
 
 interface Props {
@@ -12,10 +12,10 @@ interface Props {
 /** Caneco, standing on whatever is below him. His bubble opens to the left unless told otherwise. */
 export function Caneco({ size, bubble = 'left', walking = null }: Props) {
   const { anim, text, cue } = useCaneco();
-  const state = useMascoteState(anim);
+  const state = useMascotState(anim);
 
   useEffect(() => {
-    state.play(walking ? 'andando' : anim);
+    state.play(walking ? 'walking' : anim);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cue, walking !== null]);
 
@@ -24,7 +24,7 @@ export function Caneco({ size, bubble = 'left', walking = null }: Props) {
   const tip = { left: 'right-4', right: 'left-4', above: 'left-1/2 -ml-2' }[bubble];
   return (
     <div className="relative" style={{ width: `${size}rem`, height: `${size}rem` }}>
-      <Mascote state={state} size={size} flip={walking === 'left'} />
+      <Mascot state={state} size={size} flip={walking === 'left'} />
       <AnimatePresence>
         {text && (
           <motion.div

@@ -56,7 +56,7 @@ export function LiveDrawing({ ops, label }: { ops: readonly DrawOp[]; label: str
     painter.current ??= new Painter(canvas.current!.getContext('2d')!);
     painter.current.sync(ops);
   }, [ops]);
-  return <canvas ref={canvas} width={CANVAS} height={CANVAS} className={LAYER} role="img" aria-label={label} data-testid="desenho" />;
+  return <canvas ref={canvas} width={CANVAS} height={CANVAS} className={LAYER} role="img" aria-label={label} data-testid="drawing" />;
 }
 
 /** A finished drawing. */

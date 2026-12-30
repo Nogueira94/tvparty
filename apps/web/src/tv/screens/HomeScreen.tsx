@@ -14,15 +14,15 @@ import { cue, LINES, pick } from '../caneco.ts';
 // Shown before there is a room (the server sends the real catalogue when one is created)
 const MENU: GameInfo[] = [
   { id: 'quiz-battle', name: 'Quiz Battle', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
-  { id: 'perfil', name: 'Perfil', minPlayers: 2, maxPlayers: 16, estimatedMinutes: 15 },
-  { id: 'mega-senha', name: 'Mega Senha', minPlayers: 1, maxPlayers: 20, estimatedMinutes: 5 },
-  { id: 'detetive', name: 'Detetive', minPlayers: 3, maxPlayers: 10, estimatedMinutes: 10 },
-  { id: 'tres-pistas', name: '3 Pistas', minPlayers: 4, maxPlayers: 20, estimatedMinutes: 10 },
-  { id: 'guardanapo', name: 'Guardanapo', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10 },
-  { id: 'saideira', name: 'Saideira', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
-  { id: 'sai-um-chope', name: 'Sai um Chope!', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
-  { id: 'ta-quente', name: 'Tá Quente, Tá Frio', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10 },
-  { id: 'aldeia-dorme', name: 'Aldeia Dorme', minPlayers: 5, maxPlayers: 16, estimatedMinutes: 20 },
+  { id: 'profile', name: 'Perfil', minPlayers: 2, maxPlayers: 16, estimatedMinutes: 15 },
+  { id: 'code-breaker', name: 'Mega Senha', minPlayers: 1, maxPlayers: 20, estimatedMinutes: 5 },
+  { id: 'detective', name: 'Detetive', minPlayers: 3, maxPlayers: 10, estimatedMinutes: 10 },
+  { id: 'three-clues', name: '3 Pistas', minPlayers: 4, maxPlayers: 20, estimatedMinutes: 10 },
+  { id: 'napkin-draw', name: 'Guardanapo', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10 },
+  { id: 'last-call', name: 'Saideira', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
+  { id: 'order-up', name: 'Sai um Chope!', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
+  { id: 'hot-or-cold', name: 'Tá Quente, Tá Frio', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10 },
+  { id: 'sleeping-village', name: 'Aldeia Dorme', minPlayers: 5, maxPlayers: 16, estimatedMinutes: 20 },
 ].map((g) => ({ ...g, description: '', emoji: '', totalRounds: 1, tags: [] }));
 
 export default function HomeScreen({ step, setStep }: { step: 'title' | 'menu'; setStep: (s: 'title' | 'menu') => void }) {
@@ -33,9 +33,9 @@ export default function HomeScreen({ step, setStep }: { step: 'title' | 'menu'; 
 
   useEffect(() => {
     if (step !== 'title') return;
-    cue('entrada');
-    const hello = setTimeout(() => cue('acenando', pick(LINES.welcome), 6000), 1500);
-    const idle = setInterval(() => cue(pick(['piscando', 'joinha', 'dancando', 'sorrindo', 'segurando_dado']) as 'joinha'), 7000);
+    cue('entrance');
+    const hello = setTimeout(() => cue('waving', pick(LINES.welcome), 6000), 1500);
+    const idle = setInterval(() => cue(pick(['winking', 'thumbs_up', 'dancing', 'smiling', 'holding_die']) as 'thumbs_up'), 7000);
     return () => { clearTimeout(hello); clearInterval(idle); };
   }, [step]);
 

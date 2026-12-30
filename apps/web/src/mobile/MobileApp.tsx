@@ -28,17 +28,17 @@ export default function MobileApp() {
   const me = room?.players.find((p) => p.id === myId);
 
   const view = (() => {
-    if (restoring) return { key: 'restoring', el: <Notice anim="correndo" title="Voltando para a sala…" /> };
+    if (restoring) return { key: 'restoring', el: <Notice anim="running" title="Voltando para a sala…" /> };
     if (!room || !me) return { key: 'join', el: <JoinScreen /> };
     if (over) {
       return over.players.some((p) => p.id === me.id)
         ? { key: 'over', el: <MobileResultScreen final /> }
         : { key: 'waiting', el: <WaitingScreen /> };
     }
-    if (room.phase === 'countdown') return { key: 'countdown', el: <Notice anim="empolgado" title={countdown === 0 ? 'Valendo!' : 'Prepare-se'} tone="beer">Olho na TV, dedo no celular.</Notice> };
+    if (room.phase === 'countdown') return { key: 'countdown', el: <Notice anim="excited" title={countdown === 0 ? 'Valendo!' : 'Prepare-se'} tone="beer">Olho na TV, dedo no celular.</Notice> };
     if (gameState && (room.phase === 'playing' || results)) {
       if (!gameState.participants.includes(me.id)) {
-        return { key: 'watching', el: <Notice anim="acenando" title="Você chegou no meio">Este jogo já começou. Você entra no próximo!</Notice> };
+        return { key: 'watching', el: <Notice anim="waving" title="Você chegou no meio">Este jogo já começou. Você entra no próximo!</Notice> };
       }
       const game = webGameRegistry[gameState.gameId];
       if (results && !game?.ownResult) return { key: `results-${results.round}`, el: <MobileResultScreen /> };

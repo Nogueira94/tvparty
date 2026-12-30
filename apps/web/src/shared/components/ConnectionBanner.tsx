@@ -12,7 +12,7 @@ export function ConnectionBanner() {
   }, [online]);
   if (!show) return null;
   return (
-    <div role="alert" className="absolute inset-x-0 bottom-0 z-50 bg-brasa py-[0.75em] text-center text-base font-bold text-ink [html.tv_&]:text-3xl">
+    <div role="alert" className="absolute inset-x-0 bottom-0 z-50 bg-ember py-[0.75em] text-center text-base font-bold text-ink [html.tv_&]:text-3xl">
       Sem conexão com o servidor. Tentando voltar…
     </div>
   );

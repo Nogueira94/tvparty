@@ -26,7 +26,7 @@ export function BeerTimer({ leftMs, totalMs, audible = false, compact = false }:
   return (
     <div className={`flex items-center flex-1 min-w-0 ${compact ? 'gap-2' : 'gap-5'}`} role="timer" aria-label={`${seconds} segundos`}>
       <span
-        className={`font-display tabular-nums text-right leading-none ${compact ? 'w-8 text-2xl' : 'w-20 text-6xl'} ${urgent ? 'text-brasa' : 'text-foam'}`}
+        className={`font-display tabular-nums text-right leading-none ${compact ? 'w-8 text-2xl' : 'w-20 text-6xl'} ${urgent ? 'text-ember' : 'text-foam'}`}
         style={urgent && seconds > 0 && !compact ? { animation: 'shake 0.25s steps(2) infinite' } : undefined}
       >
         {seconds}

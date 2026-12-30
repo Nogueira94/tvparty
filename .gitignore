@@ -7,5 +7,5 @@ dist/
 *.log
 .turbo/
 coverage/
-e2e/capturas/
+e2e/screenshots/
 .claude/

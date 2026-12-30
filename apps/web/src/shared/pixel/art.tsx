@@ -2,8 +2,8 @@ import type { SpriteArt } from './PixelSprite.tsx';
 import { PixelSprite } from './PixelSprite.tsx';
 
 const C = {
-  foam: '#FFF4DC', beer: '#FFB51F', amber: '#E8820C', light: '#FFE08A', rosa: '#FF6B9A',
-  ciano: '#4FD8E6', lima: '#8BE06A', brasa: '#FF6A4D', wood: '#8A4B22', grape: '#7A4CC0', ink: '#1C0C33',
+  foam: '#FFF4DC', beer: '#FFB51F', amber: '#E8820C', light: '#FFE08A', rose: '#FF6B9A',
+  cyan: '#4FD8E6', lime: '#8BE06A', ember: '#FF6A4D', wood: '#8A4B22', grape: '#7A4CC0', ink: '#1C0C33',
 };
 
 // ─── Game emblems ─────────────────────────────────────────────────────────────
@@ -27,8 +27,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '...YO...........',
     ],
   },
-  perfil: {
-    palette: { C: C.ciano, D: '#2A93B8', F: C.foam },
+  profile: {
+    palette: { C: C.cyan, D: '#2A93B8', F: C.foam },
     rows: [
       '....CCCCCCCC....',
       '...CCCCCCCCCD...',
@@ -45,8 +45,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '.CCCCCCCCCCCCCD.',
     ],
   },
-  'mega-senha': {
-    palette: { S: '#F0DDB8', G: C.lima, D: '#4E9E38', R: C.rosa, B: C.beer, P: C.grape, F: C.foam },
+  'code-breaker': {
+    palette: { S: '#F0DDB8', G: C.lime, D: '#4E9E38', R: C.rose, B: C.beer, P: C.grape, F: C.foam },
     rows: [
       '.....SSSSSS.....',
       '....SSSSSSSS....',
@@ -65,8 +65,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '..GDDDDDDDDDDD..',
     ],
   },
-  detetive: {
-    palette: { O: C.rosa, F: C.foam, B: C.ciano, K: C.ink, W: C.wood, L: '#B96A35' },
+  detective: {
+    palette: { O: C.rose, F: C.foam, B: C.cyan, K: C.ink, W: C.wood, L: '#B96A35' },
     rows: [
       '...OOOOOO.......',
       '..OFFFFFFO......',
@@ -85,7 +85,7 @@ const LOGOS: Record<string, SpriteArt> = {
       '.............LW.',
     ],
   },
-  'tres-pistas': {
+  'three-clues': {
     palette: { O: '#FF9A66', D: '#C4562A', L: '#FFC29E', F: C.foam },
     rows: [
       '..LLLLLLLLLLLL..',
@@ -104,7 +104,7 @@ const LOGOS: Record<string, SpriteArt> = {
       '....OD..........',
     ],
   },
-  guardanapo: {
+  'napkin-draw': {
     palette: { F: '#FFFDF7', S: '#E4D5B4', B: '#2A6FDB', R: '#E0352B', Y: C.beer, O: C.amber, W: '#F2C791', K: C.ink },
     rows: [
       '.............RR.',
@@ -124,7 +124,7 @@ const LOGOS: Record<string, SpriteArt> = {
       '.SSSSSSSSSSSS...',
     ],
   },
-  saideira: {
+  'last-call': {
     palette: { F: C.foam, Y: C.beer, O: C.amber, H: '#F0DDB8', R: '#D93A2B', L: '#FFFFFF' },
     rows: [
       '.........FFFFF..',
@@ -142,8 +142,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '..RRRRRRRRRRRR..',
     ],
   },
-  'sai-um-chope': {
-    palette: { Y: C.beer, L: C.light, O: C.amber, D: '#8A4B22', W: '#B96A35', R: '#D93A2B', P: C.rosa },
+  'order-up': {
+    palette: { Y: C.beer, L: C.light, O: C.amber, D: '#8A4B22', W: '#B96A35', R: '#D93A2B', P: C.rose },
     rows: [
       '..R....RR....R..',
       '...R...RR...R...',
@@ -160,8 +160,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '.DDDDDDDDDDDDDD.',
     ],
   },
-  'ta-quente': {
-    palette: { F: C.foam, A: C.ciano, a: '#2A93B8', Y: C.beer, R: C.brasa, r: '#C93F27', S: '#F0DDB8' },
+  'hot-or-cold': {
+    palette: { F: C.foam, A: C.cyan, a: '#2A93B8', Y: C.beer, R: C.ember, r: '#C93F27', S: '#F0DDB8' },
     rows: [
       '......FFFF......',
       '.....FF..FF.....',
@@ -181,8 +181,8 @@ const LOGOS: Record<string, SpriteArt> = {
       '.....FFFFF......',
     ],
   },
-  'aldeia-dorme': {
-    palette: { G: '#8F88BE', D: '#6A6399', P: C.rosa, Y: C.beer, K: C.ink, W: C.foam },
+  'sleeping-village': {
+    palette: { G: '#8F88BE', D: '#6A6399', P: C.rose, Y: C.beer, K: C.ink, W: C.foam },
     rows: [
       '.G............G.',
       '.GG..........GG.',
@@ -229,7 +229,7 @@ const SNACKS: { name: string; color: string; art: SpriteArt }[] = [
     },
   },
   {
-    name: 'Frango', color: C.rosa,
+    name: 'Frango', color: C.rose,
     art: {
       palette: { R: '#A83A2C', P: '#D9634A', L: '#F0967A', W: '#FFFFFF' },
       rows: [
@@ -249,7 +249,7 @@ const SNACKS: { name: string; color: string; art: SpriteArt }[] = [
     },
   },
   {
-    name: 'Sardinha', color: C.ciano,
+    name: 'Sardinha', color: C.cyan,
     art: {
       palette: { S: '#7FA9D8', L: '#D6EAFB', D: '#3F6CA8', K: C.ink },
       rows: [
@@ -266,9 +266,9 @@ const SNACKS: { name: string; color: string; art: SpriteArt }[] = [
     },
   },
   {
-    name: 'Azeitona', color: C.lima,
+    name: 'Azeitona', color: C.lime,
     art: {
-      palette: { G: '#4FA23A', L: '#A8E88A', R: C.brasa, W: '#E9C38B' },
+      palette: { G: '#4FA23A', L: '#A8E88A', R: C.ember, W: '#E9C38B' },
       rows: [
         '..........WW',
         '.........WW.',
@@ -292,10 +292,10 @@ export function Snack({ index, size }: { index: number; size: number }) {
   return <PixelSprite art={s.art} size={size} label={s.name} />;
 }
 
-// ─── 3 Pistas: the chair with its back to the TV ─────────────────────────────
+// ─── Three Clues: the chair with its back to the TV ─────────────────────────────
 
 const CHAIR: SpriteArt = {
-  palette: { W: '#B96A35', D: C.wood, R: C.brasa, r: '#C93F27' },
+  palette: { W: '#B96A35', D: C.wood, R: C.ember, r: '#C93F27' },
   rows: [
     'WWWWWWWWWWWW',
     'WRRRRRRRRRRW',
@@ -314,7 +314,7 @@ const CHAIR: SpriteArt = {
 };
 export const Chair = ({ size }: { size: number }) => <PixelSprite art={CHAIR} size={size} label="Cadeira" />;
 
-// ─── Mega Senha pegs are bottle caps, each with its own mark ──────────────────
+// ─── Code Breaker pegs are bottle caps, each with its own mark ──────────────────
 
 const CAP_SYMBOLS: { name: string; color: string; rim: string; mark: string[] }[] = [
   { name: 'Azul', color: '#7DA2FF', rim: '#3F62D6', mark: ['.XXXX.', 'XXXXXX', 'XXXXXX', 'XXXXXX', 'XXXXXX', '.XXXX.'] },
@@ -358,7 +358,7 @@ export function Cap({ color, size }: { color: number | null; size: number }) {
 
 const ICONS = {
   frio: ['...X.X...', 'X...X...X', '.X.XXX.X.', '..XX.XX..', '.XX.X.XX.', '..XX.XX..', '.X.XXX.X.', 'X...X...X', '...X.X...'],
-  fogo: ['....X....', '....XX...', '...XXX...', '.X.XXXX..', '.XXXXXXX.', 'XXXXXXXXX', 'XXX.XX.XX', 'XX...X.XX', '.XX...XX.'],
+  fire: ['....X....', '....XX...', '...XXX...', '.X.XXXX..', '.XXXXXXX.', 'XXXXXXXXX', 'XXX.XX.XX', 'XX...X.XX', '.XX...XX.'],
   heart: ['.XX...XX.', 'XXXX.XXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'],
   bell: ['....X....', '..XXXXX..', '.XXXXXXX.', '.XXXXXXX.', 'XXXXXXXXX', '.........', 'XXXXXXXXX'],
   mug: ['.XXXXX...', 'XXXXXXX..', 'XXXXXXXXX', 'X.X.X.X.X', 'X.X.X.X.X', 'X.X.X.XXX', 'X.X.X.X..', 'XXXXXXX..'],

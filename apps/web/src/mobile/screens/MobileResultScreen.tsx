@@ -3,8 +3,8 @@ import { webGameRegistry } from '../../games/registry.ts';
 import { Avatar } from '../../shared/components/Avatar.tsx';
 import { Confetti } from '../../shared/components/Confetti.tsx';
 import { Icon } from '../../shared/pixel/art.tsx';
-import { MascoteSimple } from '../../shared/mascote/Mascote.tsx';
-import type { MascoteAnimName } from '../../shared/mascote/Mascote.tsx';
+import { MascotSimple } from '../../shared/mascot/Mascot.tsx';
+import type { MascotAnimName } from '../../shared/mascot/Mascot.tsx';
 import type { QuizPublicState } from '../../types/quiz.ts';
 
 export default function MobileResultScreen({ final = false }: { final?: boolean }) {
@@ -22,13 +22,13 @@ export default function MobileResultScreen({ final = false }: { final?: boolean 
 
   const earned = final ? over?.awards?.filter((a) => a.ids.includes(myId)) ?? [] : [];
 
-  let title: string, anim: MascoteAnimName, tone = 'text-foam', detail: string | null = null;
+  let title: string, anim: MascotAnimName, tone = 'text-foam', detail: string | null = null;
   if (final) {
-    const team = gameId === 'mega-senha';
+    const team = gameId === 'code-breaker';
     const own = over && gameId ? webGameRegistry[gameId]?.phoneFinal?.(over, myId) : undefined;
     const won = me.score > 0 && place === 1;
     title = own ? own.title : team ? (won ? 'Cofre aberto!' : 'O cofre ganhou') : won ? 'Você ganhou!' : `${place}º lugar`;
-    anim = won ? 'segurando_trofeu' : place <= 3 && me.score > 0 ? 'joinha' : 'dancando';
+    anim = won ? 'holding_trophy' : place <= 3 && me.score > 0 ? 'thumbs_up' : 'dancing';
     if (own) detail = own.detail;
     if (won) tone = 'text-beer';
   } else if (gameId === 'quiz-battle') {
@@ -36,19 +36,19 @@ export default function MobileResultScreen({ final = false }: { final?: boolean 
     const mine = pub.revealData?.answers.find((a) => a.playerId === myId);
     const right = pub.question?.options[pub.revealData?.correctIndex ?? -1];
     title = mine?.correct ? 'Acertou!' : mine ? 'Errou' : 'Sem resposta';
-    tone = mine?.correct ? 'text-lima' : 'text-brasa';
-    anim = mine?.correct ? 'uhul' : mine ? 'ops' : 'com_sono';
+    tone = mine?.correct ? 'text-lime' : 'text-ember';
+    anim = mine?.correct ? 'woohoo' : mine ? 'oops' : 'sleepy';
     if (!mine?.correct && right) detail = `Era ${right}`;
   } else {
     title = delta > 0 ? 'Boa!' : 'Não foi dessa vez';
-    tone = delta > 0 ? 'text-lima' : 'text-foam';
-    anim = delta > 0 ? 'uhul' : 'confuso';
+    tone = delta > 0 ? 'text-lime' : 'text-foam';
+    anim = delta > 0 ? 'woohoo' : 'confused';
   }
 
   return (
     <div className="relative isolate flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center landscape:gap-1">
       {final && place === 1 && me.score > 0 && <div className="absolute inset-0 -z-10"><Confetti count={26} /></div>}
-      {earned.length < 2 && <MascoteSimple anim={anim} size={earned.length ? 7 : 10} {...(earned.length ? { className: 'landscape:hidden' } : {})} />}
+      {earned.length < 2 && <MascotSimple anim={anim} size={earned.length ? 7 : 10} {...(earned.length ? { className: 'landscape:hidden' } : {})} />}
       <h1 className={`font-display text-5xl leading-none ${tone}`} role="status">{title}</h1>
       {detail && <p className="text-xl font-semibold">{detail}</p>}
       {!final && delta > 0 && <p className="font-display text-4xl text-beer">+{delta}</p>}
@@ -65,7 +65,7 @@ export default function MobileResultScreen({ final = false }: { final?: boolean 
           {ahead && place > 1 ? `, a ${ahead.score - me.score} de ${ahead.name}` : ''}
         </p>
       )}
-      {final && place > 1 && players[0] && gameId !== 'mega-senha' && !detail && (
+      {final && place > 1 && players[0] && gameId !== 'code-breaker' && !detail && (
         <p className="flex items-center gap-2 text-lg"><Avatar avatarId={players[0].avatarId} size={2.5} />{players[0].name} levou a taça</p>
       )}
     </div>
