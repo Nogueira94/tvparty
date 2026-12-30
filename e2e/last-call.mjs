@@ -92,6 +92,8 @@ async function match() {
     const others = all.slice(1).map(async (p) => {
       if (!(await p.getByTestId('task').waitFor({ timeout: 1500 }).then(() => true, () => false))) return;
       if (napkin && p === ze) { await gift.until(present); await L.shot(ze, 'lc-phone-napkin'); L.ok(!(await ana.getByTestId('flying-napkin').count()), 'only on one face'); }
+      // It swallows every touch while it is there
+      await p.getByTestId('flying-napkin').waitFor({ state: 'hidden' });
       await (p === pest || flew ? fail(p) : solve(p)).catch(() => {});
     });
     // Out of time counts as a miss: the gestures have a test of their own
