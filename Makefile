@@ -6,7 +6,12 @@ DOMAIN ?=
 LAN_IP ?= $(or $(shell ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'),$(shell ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null))
 export PORT DOMAIN LAN_IP
 
-PUBLIC := docker compose -f compose.yaml -f compose.public.yaml $(if $(DOMAIN),--profile caddy)
+# More Compose files, for what lives outside this repository: make up WITH=../somewhere/compose.yaml
+WITH ?=
+MORE := $(foreach file,$(WITH),-f $(file))
+
+HOME_FILES := docker compose -f compose.yaml -f compose.override.yaml $(MORE)
+PUBLIC := docker compose -f compose.yaml -f compose.public.yaml $(MORE) $(if $(DOMAIN),--profile caddy)
 
 help:
 	@echo "make up                        play at home: this computer or a Raspberry Pi"
@@ -16,7 +21,7 @@ help:
 	@echo "make check-image               build the image and play every game against it"
 
 up:
-	docker compose up --detach --build --wait
+	$(HOME_FILES) up --detach --build --wait
 	@echo
 	@echo "TV:     http://localhost:$(PORT)"
 	@echo "Phones: http://$(or $(LAN_IP),ADDRESS-OF-THIS-MACHINE):$(PORT)/join"
@@ -28,7 +33,7 @@ up-public:
 
 # The profile is named so that Caddy stops too
 down:
-	docker compose -f compose.yaml -f compose.public.yaml --profile caddy down
+	docker compose -f compose.yaml -f compose.public.yaml $(MORE) --profile caddy down
 
 status:
 	docker compose ps --all

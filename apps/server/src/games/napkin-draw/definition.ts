@@ -1,10 +1,11 @@
 import { readOp, strokesOf } from '@tv-party-games/shared';
-import type { DrawOp, GalleryItem, GameDefinition, MobileControllerType, Player, TVViewType } from '@tv-party-games/shared';
+import type { DrawOp, GalleryItem, GameDefinition, MobileControllerType, PlayedItem, Player, TVViewType } from '@tv-party-games/shared';
 import { shuffle } from '../text.js';
 import { judge } from './guess.js';
 import { groupSchedule, soloSchedule } from './schedule.js';
 import type { TeamIndex, Turn } from './schedule.js';
-import { ALL_WORDS, CATEGORIES } from './words.js';
+import { deal, itemsOf } from '../../content/deck.js';
+import { CATEGORIES, napkinDeck } from './words.js';
 import type { Word } from './words.js';
 
 /*
@@ -249,7 +250,7 @@ export const napkinDrawDefinition: GameDefinition<
     return settings['napkinDrawMode'] === 'group' && players < GROUP_MIN ? `Em grupo, este jogo precisa de pelo menos ${GROUP_MIN} jogadores.` : null;
   },
 
-  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}): NapkinDrawState {
+  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}, seen?: readonly string[]): NapkinDrawState {
     const order = shuffle(players.map((p) => p.id));
     // Somebody may have left during the countdown: too few for teams still play, each on their own
     const mode: NapkinDrawMode = settings['napkinDrawMode'] === 'group' && order.length >= GROUP_MIN ? 'group' : 'individual';
@@ -265,7 +266,7 @@ export const napkinDrawDefinition: GameDefinition<
       schedule: mode === 'group' ? groupSchedule(teams, rounds, Math.random() < 0.5 ? 0 : 1) : soloSchedule(order, rounds),
       turnMs: typeof turnMs === 'number' && TURN_OPTIONS_MS.includes(turnMs) ? turnMs : DEFAULT_TURN_MS,
       mixed: !only,
-      deck: shuffle(only ? ALL_WORDS.filter((w) => w.category === only) : ALL_WORDS),
+      deck: deal(napkinDeck, seen, itemsOf(napkinDeck).filter((w) => !only || w.category === only)),
       used: [],
       turn: 0,
       subPhase: 'teams',
@@ -341,6 +342,10 @@ export const napkinDrawDefinition: GameDefinition<
     if (elapsed >= state.turnMs) return finish(state);
     if (gone >= BLANK_MS && !strokesOf(state.ops).length && !state.hits.length) return finish(state, true);
     return hint(state);
+  },
+
+  getPlayed(state: NapkinDrawState): PlayedItem[] {
+    return state.word ? [{ key: napkinDeck.key(state.word), answers: guessersOf(state).length, hits: state.hits.length }] : [];
   },
 
   isPhaseOver(state: NapkinDrawState): boolean {

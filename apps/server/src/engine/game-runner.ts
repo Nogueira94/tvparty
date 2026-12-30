@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'socket.io';
 import type {
   ClientToServerEvents,
@@ -7,8 +8,10 @@ import type {
   GameStatePayload,
   GamePhaseResultsPayload,
   GameOverPayload,
+  PlayedItem,
   Player,
 } from '@tv-party-games/shared';
+import type { ContentStore, MatchRecord } from '../content/store.js';
 import type { Room } from './room.js';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
@@ -16,6 +19,12 @@ type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 const COUNTDOWN_SECONDS = 3;
 const GO_HOLD_MS = 700;
 const POLL_MS = 500;
+
+/** The options come from the TV: only short and simple ones are worth writing down. */
+function tidy(settings: Record<string, unknown>): MatchRecord['settings'] {
+  const fit = Object.entries(settings).filter(([k, v]) => k.length <= 40 && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 40)));
+  return Object.fromEntries(fit.slice(0, 12)) as MatchRecord['settings'];
+}
 
 export class GameRunner {
   private state: unknown = null;
@@ -26,12 +35,16 @@ export class GameRunner {
   private secondsLeft = COUNTDOWN_SECONDS;
   private lastResults: GamePhaseResultsPayload | null = null;
   private lastOver: GameOverPayload | null = null;
+  private played = new Map<string, PlayedItem>();
+  private startedAt = new Date();
+  private written = false;
 
   constructor(
     private readonly game: GameDefinition,
     private readonly room: Room,
     private readonly io: IO,
-    private readonly settings: Record<string, unknown> = {}
+    private readonly settings: Record<string, unknown> = {},
+    private readonly store: ContentStore | null = null
   ) {}
 
   start(): void {
@@ -44,7 +57,7 @@ export class GameRunner {
     if (this.room.phase !== 'playing' || !this.started) return false;
     if (!this.participants.includes(playerId)) return false;
 
-    this.state = this.game.handleAction(this.state, playerId, { type, data: data ?? {} });
+    this.update(this.game.handleAction(this.state, playerId, { type, data: data ?? {} }));
     this.broadcastPublicState();
     this.broadcastPrivateStates();
     if (this.game.isPhaseOver(this.state)) this.endPhase();
@@ -69,7 +82,7 @@ export class GameRunner {
   playersChanged(): void {
     if (!this.started || this.room.phase !== 'playing' || !this.game.setActivePlayers) return;
     const active = this.getParticipants().filter((p) => p.connected).map((p) => p.id);
-    this.state = this.game.setActivePlayers(this.state, active);
+    this.update(this.game.setActivePlayers(this.state, active));
     this.broadcastPublicState();
     if (this.game.isPhaseOver(this.state)) this.endPhase();
   }
@@ -79,7 +92,7 @@ export class GameRunner {
     if (this.game.isGameOver(this.state)) {
       this.endGame();
     } else {
-      this.state = this.game.nextPhase(this.state);
+      this.update(this.game.nextPhase(this.state));
       this.room.round++;
       this.beginPhase();
     }
@@ -120,11 +133,29 @@ export class GameRunner {
   }
 
   destroy(): void {
+    this.writeDown(false);
     this.destroyed = true;
     this.clearTimer();
   }
 
   // ─── Internals ──────────────────────────────────────────────────────────────
+
+  private update(next: unknown): void {
+    this.state = next;
+    for (const item of this.game.getPlayed?.(next) ?? []) this.played.set(item.key, item);
+  }
+
+  /** What this TV has now played, so it does not come back tonight; and the statistics, in the background. */
+  private writeDown(finished: boolean): void {
+    if (this.written || !this.started) return;
+    this.written = true;
+    const { id } = this.game.info;
+    this.room.remember(id, [...this.played.keys()]);
+    this.store?.record({
+      id: randomUUID(), tv: this.room.tvId, game: id, players: this.participants.length, rounds: this.room.totalRounds, settings: tidy(this.settings),
+      startedAt: this.startedAt.toISOString(), endedAt: new Date().toISOString(), finished, played: [...this.played.values()],
+    });
+  }
 
   private getParticipants(): Player[] {
     return this.room.getPlayerList().filter((p) => this.participants.includes(p.id));
@@ -152,7 +183,8 @@ export class GameRunner {
 
   // State is created only now, so the countdown never eats into the first timer
   private beginGame(): void {
-    this.state = this.game.initialize(this.getParticipants(), this.room.totalRounds, this.settings);
+    this.startedAt = new Date();
+    this.update(this.game.initialize(this.getParticipants(), this.room.totalRounds, this.settings, this.room.seen.get(this.game.info.id)));
     this.started = true;
     this.beginPhase();
   }
@@ -177,7 +209,7 @@ export class GameRunner {
     if (this.game.tick) {
       const next = this.game.tick(this.state);
       if (next !== this.state) {
-        this.state = next;
+        this.update(next);
         this.broadcastPublicState();
         this.broadcastPrivateStates();
       }
@@ -204,6 +236,7 @@ export class GameRunner {
 
   private endGame(): void {
     this.room.setPhase('game_over');
+    this.writeDown(true);
     const players = this.getParticipants().sort((a, b) => b.score - a.score);
     const top = players[0]?.score ?? 0;
     if (top > 0) for (const p of players) if (p.score === top) p.wins++;

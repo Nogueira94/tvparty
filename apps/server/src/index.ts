@@ -7,6 +7,8 @@ import cors from 'cors';
 import type { ClientToServerEvents, ServerToClientEvents } from '@tv-party-games/shared';
 import { RoomManager } from './engine/room-manager.js';
 import { registerHandlers } from './socket/handlers.js';
+import { decks } from './content/decks.js';
+import { ContentStore } from './content/store.js';
 
 const PORT = process.env['PORT'] ?? 3001;
 const CLIENT_ORIGIN = process.env['CLIENT_ORIGIN'] ?? 'http://localhost:5173';
@@ -47,9 +49,13 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 
 const roomManager = new RoomManager();
 
+// Without CONTENT_STORE there is only the starter set. Either way the server does not wait
+const store = new ContentStore({ decks, module: process.env['CONTENT_STORE'], cache: process.env['CONTENT_CACHE'] });
+void store.start();
+
 io.on('connection', (socket) => {
   console.log(`[socket] connected: ${socket.id}`);
-  registerHandlers(io, socket, roomManager);
+  registerHandlers(io, socket, roomManager, store);
 });
 
 httpServer.listen(PORT, () => {
@@ -59,7 +65,8 @@ httpServer.listen(PORT, () => {
 // Graceful shutdown
 process.on('SIGTERM', () => {
   roomManager.destroy();
-  // Closes every socket and the HTTP server; open keep-alive connections must not hold us back
-  void io.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 1000).unref();
+  // Closes every socket and the HTTP server, and writes down the matches that were cut short.
+  // Neither open connections nor a slow database may hold us back
+  void Promise.all([Promise.race([io.close(), new Promise((r) => setTimeout(r, 1000))]), store.close()]).then(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000);
 });

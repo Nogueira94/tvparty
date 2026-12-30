@@ -11,11 +11,13 @@ import type { RoomManager } from '../engine/room-manager.js';
 import type { Room } from '../engine/room.js';
 import { GameRunner } from '../engine/game-runner.js';
 import { gameRegistry, gameInfoList } from '../games/registry.js';
+import type { ContentStore } from '../content/store.js';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 type Sock = Socket<ClientToServerEvents, ServerToClientEvents>;
 
 const MAX_ROOM_PLAYERS = 20;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** First private IPv4 of this machine, so the QR code never points at localhost. */
 function getLanIp(): string | null {
@@ -34,7 +36,7 @@ function resolveRounds(info: GameInfo, wanted: unknown): number {
   return typeof wanted === 'number' && info.roundOptions?.includes(wanted) ? wanted : info.totalRounds;
 }
 
-export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager): void {
+export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager, store: ContentStore): void {
 
   function sync(room: Room, myPlayerId: string): void {
     socket.emit('room:sync', {
@@ -64,9 +66,12 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager)
   }
 
   // ── room:create ────────────────────────────────────────────────────────────
-  socket.on('room:create', (_payload, cb) => {
+  socket.on('room:create', (payload, cb) => {
     try {
-      const room = roomManager.create(socket.id);
+      const tvId = typeof payload?.tvId === 'string' && UUID.test(payload.tvId) ? payload.tvId : null;
+      const room = roomManager.create(socket.id, tvId);
+      // Nobody waits for this: at worst something comes back sooner than it should
+      if (tvId) void store.seen(tvId).then((before) => room.recall(before));
       void socket.join(room.code);
       cb({ ok: true, code: room.code, playerId: room.hostId, room: room.toPublicState() });
       sync(room, room.hostId);
@@ -177,7 +182,7 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager)
     if (refused) return { ok: false, error: refused };
 
     room.stopGame();
-    const runner = new GameRunner(game, room, io, settings);
+    const runner = new GameRunner(game, room, io, settings, store);
     room.startGame(game, runner, resolveRounds(game.info, payload?.rounds));
     room.setPhase('countdown');
     io.to(room.code).emit('room:phase-changed', { phase: 'countdown', room: room.toPublicState() });

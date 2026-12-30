@@ -11,6 +11,7 @@ import type { GameRunner } from './game-runner.js';
 export interface RoomOptions {
   code: string;
   hostSocketId: string;
+  tvId?: string | null;
 }
 
 export class Room {
@@ -27,12 +28,17 @@ export class Room {
   gameRunner: GameRunner | null = null;
   /** The best of the night in games that are played against a number. */
   records: Record<string, number> = {};
+  /** A random number kept by the browser of the TV, to know what it has already played. */
+  readonly tvId: string | null;
+  /** Game → what was already played on this TV, the oldest first. */
+  seen: Map<string, string[]> = new Map();
 
   // Map playerId → socketId for broadcasting private state
   private socketMap: Map<string, string> = new Map();
 
   constructor(options: RoomOptions) {
     this.code = options.code;
+    this.tvId = options.tvId ?? null;
     this.hostId = uuidv4();
     // TV host tracked in socketMap only — NOT added to players Map
     this.socketMap.set(this.hostId, options.hostSocketId);
@@ -61,6 +67,21 @@ export class Room {
     for (let n = 2; ; n++) {
       const name = `${base.slice(0, 13)} ${n}`;
       if (!taken.has(name.toLowerCase())) return name;
+    }
+  }
+
+  /** Goes to the end of the list: the last to come back. */
+  remember(gameId: string, keys: readonly string[]): void {
+    const now = new Set(keys);
+    this.seen.set(gameId, [...(this.seen.get(gameId) ?? []).filter((k) => !now.has(k)), ...now]);
+  }
+
+  /** From other nights. It arrives late, so what was played in the meantime stays at the end. */
+  recall(before: Record<string, string[]>): void {
+    for (const [gameId, keys] of Object.entries(before)) {
+      const tonight = this.seen.get(gameId) ?? [];
+      this.seen.set(gameId, keys);
+      this.remember(gameId, tonight);
     }
   }
 

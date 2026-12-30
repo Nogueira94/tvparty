@@ -238,6 +238,32 @@ const tests = {
     await start(t);
   },
 
+  async 'quiz: the next match brings other questions'() {
+    const t = await table('quiz-battle', 2), asked = [];
+    for (let match = 0; match < 2; match++) {
+      await start(t, { rounds: 5 });
+      for (let q = 0; q < 5; q++) {
+        asked.push(t.tv.pub.question.id);
+        for (const p of t.players) await p.act('answer', { optionIndex: 0 });
+        await t.tv.until('results', () => t.tv.results);
+        await next(t);
+        await t.tv.until('next question or end', () => t.tv.over || t.tv.state && !t.tv.results);
+      }
+      await t.tv.until('game over', () => t.tv.over);
+      check((await t.tv.ask('host:select-game', { gameId: 'quiz-battle' })).ok, 'back to the lobby');
+      t.tv.state = null;
+    }
+    same(new Set(asked).size, 10, 'different questions');
+  },
+
+  async 'a TV that says nonsense about itself still gets a room'() {
+    for (const tvId of [undefined, null, 7, '', 'x', {}, ['a'], 'z'.repeat(5000), "'; --"]) {
+      const tv = new Client('tv');
+      check((await tv.ask('room:create', { hostName: 'TV', hostAvatarId: 'beer', tvId })).ok, `room with ${String(tvId).slice(0, 20)}`);
+      tv.drop();
+    }
+  },
+
   async 'quiz: time runs out'() {
     const t = await table('quiz-battle', 2);
     await start(t, { settings: { quizTimeLimitMs: 10000 } });

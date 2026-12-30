@@ -9,16 +9,18 @@ COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile
 COPY apps/ apps/
 COPY packages/ packages/
-RUN pnpm build && pnpm --filter server --prod deploy /server
+RUN pnpm build && pnpm --filter server --prod deploy /server && mkdir /cache
 
 # No RUN from here on: the other processor is built without being emulated
 FROM node:24-alpine
 WORKDIR /app/apps/server
-ENV NODE_ENV=production PORT=8080
+ENV NODE_ENV=production PORT=8080 CONTENT_CACHE=/cache/content.json
 COPY --from=build /src/apps/server/package.json ./
 COPY --from=build /server/node_modules/ node_modules/
 COPY --from=build /src/apps/server/dist/index.js dist/
 COPY --from=build /src/apps/web/dist/ ../web/dist/
+# Only used with CONTENT_STORE: a place for the last good copy
+COPY --from=build --chown=node:node /cache/ /cache/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --start-interval=1s --retries=3 \

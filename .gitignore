@@ -9,3 +9,12 @@ dist/
 coverage/
 e2e/screenshots/
 .claude/
+
+# The database lives outside this repository
+*.sql
+*.dump
+*.sqlite*
+*.db
+backups/
+.env*
+!.env.example

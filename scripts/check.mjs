@@ -3,7 +3,7 @@
  * Uses free ports and stops everything it started. Never touches `pnpm dev`.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,7 +63,7 @@ async function main() {
 
   const [port, webPort] = [await freePort(), await freePort()];
   const BASE_URL = `http://localhost:${port}`, DEV_URL = `http://localhost:${webPort}`;
-  await serve('production server', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production' } });
+  await serve('production server', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production', CONTENT_STORE: join(ROOT, 'scripts/flaky-store.mjs'), CONTENT_CACHE: join(cache, 'content.json'), FLAKY_LOG: join(cache, 'matches') } });
   await serve('Vite', DEV_URL, process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(webPort), '--strictPort'], { cwd: join(ROOT, 'apps/web'), env: { SERVER_URL: BASE_URL, VITE_CACHE_DIR: cache } });
 
   // The first Vite page is slow: loads it alone, before all the scenarios arrive at once
@@ -80,7 +80,25 @@ async function main() {
   ]);
   const crashed = servers.filter((p) => p.exitCode !== null);
   for (const p of crashed) console.log(`✖ a server crashed during the tests:\n${p.text}`);
-  return played && !wrong.length && !crashed.length;
+  return played && !wrong.length && !crashed.length && await matchesSaved();
+}
+
+/** The content store of these tests fails on purpose (flaky-store.mjs). The matches must have reached it anyway. */
+async function matchesSaved() {
+  const p = servers.shift(); // the production server: on its way out it writes down what is left
+  await new Promise((res) => { p.on('close', res); p.kill(); });
+  const list = readFileSync(join(cache, 'matches'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const games = (fit) => new Set(list.filter(fit).map((m) => m.game)).size;
+  const problems = [
+    new Set(list.map((m) => m.id)).size === list.length || 'a match was saved twice',
+    games(() => true) === 11 || `matches of ${games(() => true)} games, expected 11`,
+    games((m) => m.played.length) === 5 || `${games((m) => m.played.length)} games said what was played, expected 5`,
+    list.some((m) => m.finished) || 'no match got to the end',
+    list.some((m) => m.tv) || 'no TV said who it is',
+    /from the store: quiz-battle 60, profile starter set/.test(p.text) || 'the content of the store was not used',
+  ].filter((x) => x !== true);
+  console.log(`${problems.length ? '✖' : '✔'} content store that fails on purpose: ${list.length} matches saved${problems.map((x) => `\n    ${x}`).join('')}`);
+  return !problems.length;
 }
 
 let ok = false;

@@ -76,10 +76,12 @@ It needs Edge, Chrome or Playwright's Chromium installed (`BROWSER_CHANNEL` pick
 
 ```bash
 pnpm typecheck
-pnpm test:unit        # rules of the seven newest games, with hundreds of random matches
+pnpm test:unit        # rules of the seven newest games, with hundreds of random matches, and the content
 pnpm test             # protocol; needs a running server (SERVER_URL changes the address)
 BASE_URL=http://localhost:5173 pnpm test:e2e   # browser; needs pnpm dev running
 ```
+
+During `pnpm check` the content comes from a store that fails on purpose (`scripts/flaky-store.mjs`). It is slow, refuses matches and changes the questions in the middle of a round, and every test has to pass anyway.
 
 Screenshots are saved in `e2e/screenshots`. `CPU_SLOWDOWN=4 pnpm test:e2e` plays as if on a machine four times slower, which helps to find tests that only pass on fast computers.
 
@@ -128,9 +130,38 @@ PORT=8080 pnpm start  # site and server on the same port (3001 by default)
 
 Use a single process: rooms live in memory, so restarting the server ends the matches. Behind a proxy, allow WebSocket on `/socket.io`. `GET /health` answers when the server is up.
 
+## Questions and words from outside
+
+The game comes with a **starter set**: 20 questions, 30 profiles and the words of the other games. It is enough to play, and nothing has to be set up.
+
+To have more, or to change them without a new version of the game, write a **content store**: one JavaScript file that says where the content comes from (a database, a spreadsheet, a file). It lives outside this repository.
+
+```bash
+CONTENT_STORE=/path/to/store.mjs pnpm start
+```
+
+The file exports a version number and three functions:
+
+```js
+export const contract = 1;
+export async function load() {}         // what can be played: { 'quiz-battle': [...], profile: [...] }
+export async function seen(tv) {}       // what this TV has already played, the oldest first: { 'quiz-battle': ['q1'] }
+export async function record(match) {}  // one match that ended, to keep statistics
+```
+
+- **A match never waits for it.** If the store fails, the game uses the last good copy (a file, in `CONTENT_CACHE`), and then the starter set. Matches that could not be saved are tried again later.
+- **It does not have to be complete.** A game that is missing, or has too few items for a match, keeps its starter set.
+- **Badly written items are left out.** The format and the size limits are in the `read` function of each deck, for example in `games/quiz-battle/questions.ts`. The screen tests use texts of exactly those sizes, so what is accepted fits on the TV and on the phone.
+- **It looks for new content every 10 minutes**, without a restart.
+- **Questions do not repeat.** The TV keeps a random number in the browser, and the game deals first what that number has never played. The number says nothing about anybody. Without a store, this works until the room is closed.
+
+With Docker, put the store in a Compose file of your own and add it to the command: `make up WITH=../my-content/compose.yaml`. The copy needs a volume in `/cache`.
+
+The complete types are in `apps/server/src/content/store.ts`.
+
 ## Adding a game
 
-1. `apps/server/src/games/GAME/definition.ts`: implement `GameDefinition` and register it in `games/registry.ts`. Optional: `tick` and `pollMs` (clock), `getAwards` (awards at the end) and `getRecord` (record of the night)
+1. `apps/server/src/games/GAME/definition.ts`: implement `GameDefinition` and register it in `games/registry.ts`. Optional: `tick` and `pollMs` (clock), `getAwards` (awards at the end), `getRecord` (record of the night) and `getPlayed` (for games with questions or words, together with a deck in `content/decks.ts`)
 2. `apps/web/src/types/GAME.ts`: mirror the public and private state
 3. `apps/web/src/games/GAME/{context,TV,Mobile,index}.tsx`, registered in `games/registry.ts`
 4. `apps/web/src/theme/games.ts`, a logo in `shared/pixel/art.tsx` and the card in `MENU`, in `HomeScreen.tsx`

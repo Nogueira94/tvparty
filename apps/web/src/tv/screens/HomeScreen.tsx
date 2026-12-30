@@ -10,6 +10,7 @@ import { Caneco } from '../components/Caneco.tsx';
 import { CanecoStroll } from '../components/CanecoStroll.tsx';
 import { GamePicker } from '../components/GamePicker.tsx';
 import { cue, LINES, pick } from '../caneco.ts';
+import { tvId } from '../../session.ts';
 
 // Shown before there is a room (the server sends the real catalogue when one is created)
 const MENU: GameInfo[] = [
@@ -45,7 +46,7 @@ export default function HomeScreen({ step, setStep }: { step: 'title' | 'menu'; 
     setBusy(true);
     setError(null);
     const socket = getSocket();
-    socket.timeout(6000).emit('room:create', { hostName: 'TV', hostAvatarId: 'beer' }, (err, res) => {
+    socket.timeout(6000).emit('room:create', { hostName: 'TV', hostAvatarId: 'beer', tvId: tvId() }, (err, res) => {
       if (err || !res.ok) {
         setBusy(false);
         setError('Não consegui abrir a sala. Tente de novo.');

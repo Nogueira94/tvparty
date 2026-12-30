@@ -1,5 +1,6 @@
-import type { Player, GameDefinition, MobileControllerType, TVViewType } from '@tv-party-games/shared';
-import { shuffleQuestions } from './questions.js';
+import type { Player, GameDefinition, MobileControllerType, PlayedItem, TVViewType } from '@tv-party-games/shared';
+import { deal } from '../../content/deck.js';
+import { quizDeck } from './questions.js';
 import type { Question } from './questions.js';
 
 const DEFAULT_QUESTIONS = 10;
@@ -72,12 +73,12 @@ export const quizBattleDefinition: GameDefinition<
     roundOptions: [5, 10, 15],
   },
 
-  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>): QuizState {
+  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>, seen?: readonly string[]): QuizState {
     const timeLimitMs = typeof settings?.quizTimeLimitMs === 'number'
       ? Math.min(60_000, Math.max(5_000, settings.quizTimeLimitMs))
       : DEFAULT_TIME_LIMIT_MS;
     return {
-      questions: shuffleQuestions(rounds),
+      questions: deal(quizDeck, seen).slice(0, rounds),
       currentIndex: 0,
       answers: new Map(),
       phaseStartTime: Date.now(),
@@ -123,6 +124,11 @@ export const quizBattleDefinition: GameDefinition<
   setActivePlayers(state: QuizState, activeIds: string[]): QuizState {
     const done = activeIds.length > 0 && activeIds.every((id) => state.answers.has(id));
     return { ...state, activeIds, phase: done ? 'revealing' : state.phase };
+  },
+
+  getPlayed(state: QuizState): PlayedItem[] {
+    const q = state.questions[state.currentIndex];
+    return q ? [{ key: quizDeck.key(q), answers: state.answers.size, hits: [...state.answers.values()].filter((a) => a.optionIndex === q.correctIndex).length }] : [];
   },
 
   isPhaseOver(state: QuizState): boolean {

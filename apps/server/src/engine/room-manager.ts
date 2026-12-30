@@ -21,13 +21,13 @@ export class RoomManager {
     this.cleanupInterval = setInterval(() => this.cleanup(), 10 * 60 * 1000);
   }
 
-  create(hostSocketId: string): Room {
+  create(hostSocketId: string, tvId: string | null = null): Room {
     let code: string;
     do {
       code = generateCode();
     } while (this.rooms.has(code));
 
-    const room = new Room({ code, hostSocketId });
+    const room = new Room({ code, hostSocketId, tvId });
     this.rooms.set(code, room);
     return room;
   }
@@ -59,5 +59,6 @@ export class RoomManager {
 
   destroy(): void {
     clearInterval(this.cleanupInterval);
+    for (const room of this.rooms.values()) room.gameRunner?.destroy();
   }
 }

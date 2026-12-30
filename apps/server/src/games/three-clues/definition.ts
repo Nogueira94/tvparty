@@ -1,8 +1,9 @@
-import type { Player, GameDefinition, MobileControllerType, TVViewType } from '@tv-party-games/shared';
+import type { Player, GameDefinition, MobileControllerType, PlayedItem, TVViewType } from '@tv-party-games/shared';
 import { shuffle } from '../text.js';
 import { groupSchedule, soloSchedule } from './schedule.js';
 import type { Pair, TeamIndex } from './schedule.js';
-import { secretWords } from './words.js';
+import { deal, itemsOf } from '../../content/deck.js';
+import { cluesDeck } from './words.js';
 
 /*
  * Played out loud, in pairs. One of the two sits with their back to the TV, which shows the word to
@@ -177,7 +178,7 @@ function swapGuesser(s: ThreeCluesState): ThreeCluesState {
 
 function draw(s: ThreeCluesState): ThreeCluesState {
   // A long night can go through every word: shuffle again, without the one just played
-  const deck = s.deck.length ? s.deck : shuffle(secretWords.filter((w) => w !== s.word));
+  const deck = s.deck.length ? s.deck : shuffle(itemsOf(cluesDeck).filter((w) => w !== s.word));
   return { ...s, word: deck[0]!, deck: deck.slice(1), wordNo: s.wordNo + 1, wordSince: Date.now() };
 }
 
@@ -226,7 +227,7 @@ export const threeCluesDefinition: GameDefinition<
     roundOptions: [1, 2, 3], // how many times each person plays
   },
 
-  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}): ThreeCluesState {
+  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}, seen?: readonly string[]): ThreeCluesState {
     const order = shuffle(players.map((p) => p.id));
     const mode: ThreeCluesMode = settings['cluesMode'] === 'individual' ? 'individual' : 'group';
     const teams: [string[], string[]] = mode === 'group' ? [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)] : [[], []];
@@ -242,7 +243,7 @@ export const threeCluesDefinition: GameDefinition<
       goal: allowed(WORD_OPTIONS, settings['cluesWords'], DEFAULTS.words),
       totalSkips,
       turn: 0,
-      deck: shuffle(secretWords),
+      deck: deal(cluesDeck, seen),
       subPhase: 'teams',
       since: Date.now(),
       judgeId: null,
@@ -328,6 +329,11 @@ export const threeCluesDefinition: GameDefinition<
       }
     }
     return state;
+  },
+
+  getPlayed(state: ThreeCluesState): PlayedItem[] {
+    const done = state.log.map((w) => ({ key: w.word, answers: 1, hits: w.result === 'right' ? 1 : 0 }));
+    return state.word ? [...done, { key: state.word, answers: 0, hits: 0 }] : done;
   },
 
   isPhaseOver(state: ThreeCluesState): boolean {

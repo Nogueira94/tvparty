@@ -1,3 +1,7 @@
+import { isRecord, isText, isTexts } from '../../content/deck.js';
+import type { Deck } from '../../content/deck.js';
+import { normalize } from '../text.js';
+
 export interface Question {
   id: string;
   text: string;
@@ -101,8 +105,8 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'q12',
-    text: 'Qual é o nome do mago em "O Senhor dos Anéis"?',
-    options: ['Saruman', 'Radagast', 'Gandalf', 'Dumbledore'],
+    text: 'Qual mago acompanha Frodo em "O Senhor dos Anéis"?',
+    options: ['Merlin', 'Voldemort', 'Gandalf', 'Dumbledore'],
     correctIndex: 2,
     category: 'Cultura Pop',
     difficulty: 'easy',
@@ -173,11 +177,17 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export function shuffleQuestions(count: number): Question[] {
-  const shuffled = [...QUESTIONS];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
-  }
-  return shuffled.slice(0, Math.min(count, shuffled.length));
-}
+export const quizDeck: Deck<Question> = {
+  id: 'quiz-battle',
+  starter: QUESTIONS,
+  min: 15, // the longest match
+  key: (q) => q.id,
+  read(x) {
+    if (!isRecord(x) || !isText(x.id, 80) || !isText(x.text, 120) || !isTexts(x.options, 30) || !isText(x.category, 20)) return null;
+    const { id, text, options, correctIndex, category, difficulty } = x;
+    if (options.length !== 4 || new Set(options.map(normalize)).size !== 4) return null;
+    if (correctIndex !== 0 && correctIndex !== 1 && correctIndex !== 2 && correctIndex !== 3) return null;
+    if (difficulty !== 'easy' && difficulty !== 'medium' && difficulty !== 'hard') return null;
+    return { id, text, options, correctIndex, category, difficulty };
+  },
+};

@@ -8,7 +8,7 @@ import type { Award, GameInfo, MobileControllerType, TVViewType } from './game.j
 export interface ClientToServerEvents {
   // Host creates a new room
   'room:create': (
-    payload: { hostName: string; hostAvatarId: AvatarId },
+    payload: { hostName: string; hostAvatarId: AvatarId; tvId?: string },
     callback: (res: RoomCreateResponse) => void
   ) => void;
 

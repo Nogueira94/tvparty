@@ -1,6 +1,7 @@
-import type { Player, GameDefinition, MobileControllerType, TVViewType } from '@tv-party-games/shared';
-import { normalize, shuffle } from '../text.js';
-import { profileSubjects } from './subjects.js';
+import type { Player, GameDefinition, MobileControllerType, PlayedItem, TVViewType } from '@tv-party-games/shared';
+import { deal } from '../../content/deck.js';
+import { normalize } from '../text.js';
+import { profileDeck } from './subjects.js';
 import type { ProfileSubject, ProfileCategory } from './subjects.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -99,8 +100,8 @@ export const profileDefinition: GameDefinition<
     roundOptions: [5, 7, 10],
   },
 
-  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>): ProfileState {
-    const shuffled = shuffle(profileSubjects).slice(0, rounds);
+  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>, seen?: readonly string[]): ProfileState {
+    const shuffled = deal(profileDeck, seen).slice(0, rounds);
     const playerNames = new Map(players.map((p) => [p.id, p.name]));
     const guessMode = (settings?.profileGuessMode as ProfileGuessMode | undefined) ?? 'unlimited';
     const guessLimit = typeof settings?.profileGuessLimit === 'number'
@@ -201,6 +202,11 @@ export const profileDefinition: GameDefinition<
       subPhase: 'round_over',
       roundOverStartTime: Date.now(),
     };
+  },
+
+  getPlayed(state: ProfileState): PlayedItem[] {
+    const subject = state.subjects[state.currentSubjectIndex], over = state.subPhase === 'round_over';
+    return subject ? [{ key: profileDeck.key(subject), answers: over ? 1 : 0, hits: over && state.roundWinnerId ? 1 : 0 }] : [];
   },
 
   isPhaseOver(state: ProfileState): boolean {
