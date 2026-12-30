@@ -1,0 +1,25 @@
+{
+  "name": "tv-party-games",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter server dev\" \"pnpm --filter web dev\"",
+    "build": "pnpm --filter server build && pnpm --filter web build",
+    "start": "pnpm --filter server start",
+    "typecheck": "pnpm -r typecheck",
+    "test:unit": "pnpm --filter server test",
+    "test": "node test-games.mjs",
+    "test:e2e": "node e2e/run.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "playwright-core": "1.66.1",
+    "typescript": "^5.5.0"
+  }
+}

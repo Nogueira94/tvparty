@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Jersey 10: pixel lettering whose 5/S, 2/8 and C/O can't be confused from the sofa.
+   It runs small, so size-adjust brings it level with the text face. */
+@font-face {
+  font-family: 'Jersey 10';
+  font-display: block;
+  src: url('./assets/jersey-10.woff2') format('woff2');
+  size-adjust: 120%;
+}
+
+@layer base {
+  html, body, #root { @apply h-full w-full overflow-hidden; }
+  html { background: #271246; -webkit-text-size-adjust: 100%; }
+  body { @apply font-ui text-foam; -webkit-tap-highlight-color: transparent; }
+  #root { height: 100dvh; }
+  /* "hidden" boxes still scroll when something near the edge gets focus; "clip" never does */
+  html.tv, html.tv body, html.tv #root { overflow: clip; }
+
+  /* The TV is always drawn as a 120 × 67.5rem stage, so 720p, 1080p and 4K look identical. */
+  html.tv { font-size: min(calc(100vw / 120), calc(100vh / 67.5)); }
+  html.tv body { user-select: none; }
+  html.tv.idle * { cursor: none !important; }
+
+  button { touch-action: manipulation; }
+  :focus { outline: none; }
+  ::selection { background: #FFB51F; color: #1C0C33; }
+}
+
+@layer components {
+  /*
+   * Pixel-notched box. Everything solid in the product is one of these.
+   * --bg face · --line outline · --drop the thick edge underneath · --n one "pixel"
+   */
+  .px {
+    --n: 0.25rem;
+    --bg: #3A1D63;
+    --line: #1C0C33;
+    --drop: #1C0C33;
+    background: var(--bg);
+    margin: calc(var(--n) * 2);
+    box-shadow:
+      0 calc(var(--n) * -1) 0 0 var(--bg), 0 var(--n) 0 0 var(--bg),
+      calc(var(--n) * -1) 0 0 0 var(--bg), var(--n) 0 0 0 var(--bg),
+      calc(var(--n) * -1) calc(var(--n) * -1) 0 0 var(--line), var(--n) calc(var(--n) * -1) 0 0 var(--line),
+      calc(var(--n) * -1) var(--n) 0 0 var(--line), var(--n) var(--n) 0 0 var(--line),
+      0 calc(var(--n) * -2) 0 0 var(--line), 0 calc(var(--n) * 2) 0 0 var(--line),
+      calc(var(--n) * -2) 0 0 0 var(--line), calc(var(--n) * 2) 0 0 0 var(--line),
+      calc(var(--n) * -1) calc(var(--n) * 2) 0 0 var(--drop), var(--n) calc(var(--n) * 2) 0 0 var(--drop),
+      0 calc(var(--n) * 3) 0 0 var(--drop);
+  }
+  .px-foam { --bg: #FFF4DC; @apply text-ink; }
+  .px-night { --bg: #271246; }
+  .px-beer { --bg: #FFB51F; --drop: #A8560A; @apply text-ink; }
+  .px-lima { --bg: #8BE06A; --drop: #3C7A26; @apply text-ink; }
+
+  /* Pressable boxes: they sink when pressed and light up for the TV remote */
+  .press { transition: transform 70ms steps(2), filter 120ms; }
+  .press:not(:disabled):hover { filter: brightness(1.07); }
+  .press:not(:disabled):active { transform: translateY(var(--n, 0.25rem)); }
+  .press:disabled { cursor: not-allowed; }
+  .px.press:focus-visible {
+    --line: #4FD8E6; --drop: #4FD8E6;
+    z-index: 5;
+    transform: scale(1.05);
+  }
+  html.tv .px.press:focus-visible { --n: 0.375rem; }
+
+  .font-display { font-synthesis: none; letter-spacing: 0.01em; }
+  .pixelated { image-rendering: pixelated; }
+
+  /* Extruded lettering for big moments */
+  .extrude {
+    text-shadow:
+      0.045em 0 0 #1C0C33, -0.045em 0 0 #1C0C33, 0 -0.045em 0 #1C0C33,
+      0 0.05em 0 var(--side, #E8820C), 0 0.1em 0 var(--side, #E8820C),
+      0.045em 0.1em 0 #1C0C33, -0.045em 0.1em 0 #1C0C33, 0 0.15em 0 #1C0C33;
+  }
+
+  .field {
+    --n: 0.25rem;
+    @apply w-full bg-foam text-ink font-ui font-semibold placeholder:text-ink/45;
+    border: var(--n) solid #1C0C33;
+  }
+  .field:focus { border-color: #1C0C33; box-shadow: 0 0 0 var(--n) #FFB51F; }
+}
+
+@layer utilities {
+  .steps-2 { animation-timing-function: steps(2) !important; }
+  .scroll-soft { scrollbar-width: thin; scrollbar-color: #5A3490 transparent; }
+}
+
+@keyframes bulbs { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+@keyframes rise { from { transform: translateY(0); opacity: 0; } 10% { opacity: 0.5; } to { transform: translateY(-62rem); opacity: 0; } }
+@keyframes fizz { from { transform: translateY(0); } to { transform: translateY(-140%); } }
+@keyframes shake { 25% { transform: translateX(-0.2rem); } 75% { transform: translateX(0.2rem); } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12%); } }
+@keyframes blink { 50% { opacity: 0.35; } }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes confetti { from { transform: translateY(-5vh) rotate(0); } to { transform: translateY(110vh) rotate(720deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,417 @@
+import { readOp, strokesOf } from '@tv-party-games/shared';
+import type { DrawOp, GalleryItem, GameDefinition, MobileControllerType, Player, TVViewType } from '@tv-party-games/shared';
+import { shuffle } from '../text.js';
+import { judge } from './guess.js';
+import { groupSchedule, soloSchedule } from './schedule.js';
+import type { TeamIndex, Turn } from './schedule.js';
+import { ALL_WORDS, CATEGORIES } from './words.js';
+import type { Word } from './words.js';
+
+/*
+ * One person draws on their phone, the TV shows it live on a bar napkin and everybody else types
+ * what they think it is. The word itself only ever goes to the phone of whoever draws.
+ */
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type GuardanapoMode = 'individual' | 'grupo';
+
+export type GuardanapoSubPhase =
+  | 'times'    // who plays with whom, in teams only
+  | 'escolha'  // three words, pick one
+  | 'desenho'  // drawing and guessing against the clock
+  | 'fim';     // the word and the points
+
+export interface Hit { id: string; points: number }
+
+export interface GuardanapoPublicState {
+  subPhase: GuardanapoSubPhase;
+  mode: GuardanapoMode;
+  turn: number; // from 0
+  totalTurns: number;
+  teams: [{ ids: string[]; score: number }, { ids: string[]; score: number }] | null; // group only
+  scores: Record<string, number> | null; // individual only
+  drawerId: string | null;
+  drawerName: string | null;
+  turnTeam: TeamIndex | null;
+  category: string | null;  // unknown while they choose among several
+  mask: string | null;      // the word with "_" for the letters nobody knows yet
+  word: string | null;      // only when the turn is over
+  hits: Hit[];              // in the order they got it
+  guessers: number;
+  wrong: { n: number; id: string; text: string }[]; // the latest misses, oldest first
+  drawerPoints: number;
+  teamPoints: [number, number] | null; // this turn, group only
+  counted: number;          // how many guesses count for each team
+  skipped: boolean;         // whoever was going to draw was not there
+  timeLeftMs: number;
+  totalTimeMs: number;
+}
+
+export interface GuardanapoPrivateState {
+  words: { text: string; category: string }[] | null; // to choose from, for whoever draws
+  word: string | null;      // for whoever draws, and for those who got it
+  lastGuess: { n: number; text: string; close: boolean } | null;
+}
+
+export type GuardanapoAction =
+  | { type: 'choose'; data: { index: number } }
+  | { type: 'guess'; data: { text: string } };
+
+interface GuardanapoState {
+  mode: GuardanapoMode;
+  names: Map<string, string>;
+  teams: [string[], string[]]; // empty when everybody plays for themselves
+  teamScores: [number, number];
+  scores: Map<string, number>;
+  schedule: Turn[];
+  turnMs: number;
+  mixed: boolean;
+  deck: Word[];
+  used: Word[];            // oldest first
+  turn: number;
+  subPhase: GuardanapoSubPhase;
+  since: number;
+  choices: Word[];
+  word: Word | null;
+  shown: number[];         // which letters of the word the hints gave away
+  ops: DrawOp[];
+  points: number;          // how long the drawing is, to know when it is too much
+  hits: Hit[];
+  effort: number;          // what the drawing earned so far, 0..1 for each hit
+  wrong: { n: number; id: string; text: string }[];
+  guessNo: number;
+  lastGuess: Map<string, { n: number; text: string; close: boolean }>;
+  drawerPoints: number;
+  teamPoints: [number, number];
+  skipped: boolean;
+  gallery: GalleryItem[];
+  offlineSince: Map<string, number>;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+export const TIMES_MS = 7_000;
+export const CHOOSE_MS = 15_000;
+export const END_MS = 3_000;
+export const TURN_OPTIONS_MS = [60_000, 90_000, 120_000];
+export const DEFAULT_TURN_MS = 90_000;
+export const GROUP_MIN = 4;
+/** Points for getting it, by order of arrival; the last value serves everybody after. */
+export const PRIZES = [300, 250, 220, 200, 180, 160, 140, 120, 100];
+export const DRAWER_MOST = 300;
+/** A hit at the very last second still pays the drawer this much of its share. */
+const LATE_SHARE = 0.4;
+/** When the first letter and then another one appear, as a part of the time. */
+export const HINTS_AT = [0.5, 0.75];
+export const SWAP_MS = 8_000;
+export const BLANK_MS = 20_000;
+const MAX_OPS = 8_000;
+const MAX_POINTS = 60_000; // numbers, so half as many points
+const MAX_GUESS = 40;
+const WRONG_KEPT = 6;
+
+const prize = (place: number) => PRIZES[Math.min(place, PRIZES.length - 1)]!;
+const now = (s: GuardanapoState): Turn => s.schedule[s.turn]!;
+const isHere = (s: GuardanapoState, id: string) => !s.offlineSince.has(id);
+const missingFor = (s: GuardanapoState, id: string) => Date.now() - (s.offlineSince.get(id) ?? Infinity);
+const teamOf = (s: GuardanapoState, id: string): TeamIndex | null => (s.teams[0].includes(id) ? 0 : s.teams[1].includes(id) ? 1 : null);
+const phaseMs = (s: GuardanapoState) => ({ times: TIMES_MS, escolha: CHOOSE_MS, desenho: s.turnMs, fim: END_MS })[s.subPhase];
+const guessersOf = (s: GuardanapoState) => [...s.names.keys()].filter((id) => id !== now(s).drawerId);
+const got = (s: GuardanapoState, id: string) => s.hits.some((h) => h.id === id);
+
+/** Three words from the top of the pile, from three categories when they are mixed. */
+function offer(s: GuardanapoState): Pick<GuardanapoState, 'choices' | 'deck' | 'used'> {
+  // A long night can go through every word: then the ones played longest ago come back
+  const back = s.deck.length < 9 ? Math.ceil(s.used.length / 2) : 0;
+  const deck = [...s.deck, ...shuffle(s.used.slice(0, back))];
+  const choices: Word[] = [];
+  for (const w of deck) {
+    if (choices.length < 3 && !(s.mixed && choices.some((c) => c.category === w.category))) choices.push(w);
+  }
+  return { choices, deck: deck.filter((w) => !choices.includes(w)), used: s.used.slice(back) };
+}
+
+function startTurn(s: GuardanapoState): GuardanapoState {
+  return {
+    ...s, ...offer(s), subPhase: 'escolha', since: Date.now(), word: null, shown: [], ops: [], points: 0, hits: [], effort: 0,
+    wrong: [], lastGuess: new Map(), drawerPoints: 0, teamPoints: [0, 0], skipped: false,
+  };
+}
+
+function choose(s: GuardanapoState, index: number): GuardanapoState {
+  const word = s.choices[index] ?? s.choices[0]!;
+  // The other two go back under the pile
+  return { ...s, subPhase: 'desenho', since: Date.now(), word, used: [...s.used, word], deck: [...s.deck, ...s.choices.filter((w) => w !== word)], choices: [] };
+}
+
+/** How many guesses count for each team: as many as the smaller side has people guessing. */
+function countedPerTeam(s: GuardanapoState): number {
+  if (s.mode !== 'grupo') return 0;
+  const able = guessersOf(s).filter((id) => isHere(s, id) || got(s, id));
+  return Math.min(...([0, 1] as const).map((t) => able.filter((id) => teamOf(s, id) === t).length));
+}
+
+function teamPointsNow(s: GuardanapoState): [number, number] {
+  const top = countedPerTeam(s), { team } = now(s);
+  // Hits are in order, so the first of each team are also its best
+  return ([0, 1] as const).map((t) => s.hits.filter((h) => teamOf(s, h.id) === t).slice(0, top).reduce((sum, h) => sum + h.points, 0)
+    + (team === t ? s.drawerPoints : 0)) as [number, number];
+}
+
+function finish(s: GuardanapoState, skipped = false): GuardanapoState {
+  const { drawerId } = now(s);
+  const done: GuardanapoState = { ...s, subPhase: 'fim', since: Date.now(), choices: [], skipped };
+  const strokes = strokesOf(s.ops);
+  if (s.word && strokes.length) {
+    done.gallery = [...s.gallery, { playerId: drawerId, playerName: s.names.get(drawerId) ?? '', word: s.word.text, hits: s.hits.length, strokes }];
+  }
+  if (s.mode === 'grupo') {
+    done.teamPoints = teamPointsNow(s);
+    done.teamScores = [s.teamScores[0] + done.teamPoints[0], s.teamScores[1] + done.teamPoints[1]];
+  } else {
+    done.scores = new Map(s.scores);
+    for (const { id, points } of [...s.hits, { id: drawerId, points: s.drawerPoints }]) done.scores.set(id, (done.scores.get(id) ?? 0) + points);
+  }
+  return done;
+}
+
+/** Nobody left to wait for? */
+function settle(s: GuardanapoState): GuardanapoState {
+  return s.subPhase === 'desenho' && s.hits.length > 0 && guessersOf(s).every((id) => got(s, id) || !isHere(s, id)) ? finish(s) : s;
+}
+
+/** Somebody who draws later goes now. In teams, only a team mate. */
+function swapDrawer(s: GuardanapoState): GuardanapoState {
+  const { team } = now(s);
+  const at = s.schedule.findIndex((t, i) => i > s.turn && t.team === team && isHere(s, t.drawerId));
+  if (at < 0) return finish(s, true);
+  const schedule = [...s.schedule];
+  [schedule[s.turn], schedule[at]] = [schedule[at]!, schedule[s.turn]!];
+  return startTurn({ ...s, schedule, deck: [...s.deck, ...s.choices] });
+}
+
+const isLetter = (ch: string) => /[\p{L}\p{N}]/u.test(ch);
+
+/** The first letter, then one more somewhere. Short words keep their second secret. */
+function hint(s: GuardanapoState): GuardanapoState {
+  const letters = [...s.word!.text].flatMap((ch, i) => (isLetter(ch) ? [i] : []));
+  const due = HINTS_AT.filter((part) => Date.now() - s.since >= part * s.turnMs).length;
+  if (due <= s.shown.length || s.shown.length >= (letters.length > 4 ? 2 : 1)) return s;
+  const hidden = letters.filter((i) => !s.shown.includes(i));
+  return { ...s, shown: [...s.shown, s.shown.length ? hidden[Math.floor(Math.random() * hidden.length)]! : hidden[0]!] };
+}
+
+const maskOf = (s: GuardanapoState) => (s.word ? [...s.word.text].map((ch, i) => (isLetter(ch) && !s.shown.includes(i) ? '_' : ch)).join('') : null);
+
+function guess(s: GuardanapoState, playerId: string, raw: unknown): GuardanapoState {
+  const text = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, MAX_GUESS) : '';
+  if (!text || !s.word || !s.names.has(playerId) || playerId === now(s).drawerId || got(s, playerId)) return s;
+  const verdict = judge(text, s.word.answers);
+  const guessNo = s.guessNo + 1;
+  if (verdict === 'certo') {
+    const left = Math.max(0, 1 - (Date.now() - s.since) / s.turnMs);
+    const effort = s.effort + LATE_SHARE + (1 - LATE_SHARE) * left;
+    const next = { ...s, guessNo, effort, hits: [...s.hits, { id: playerId, points: prize(s.hits.length) }] };
+    return settle({ ...next, drawerPoints: Math.round((DRAWER_MOST * effort) / guessersOf(s).length / 10) * 10 });
+  }
+  const close = verdict === 'quase';
+  return {
+    ...s, guessNo,
+    lastGuess: new Map(s.lastGuess).set(playerId, { n: guessNo, text, close }),
+    // A near miss would give it away, so only its owner hears about it
+    wrong: close ? s.wrong : [...s.wrong, { n: guessNo, id: playerId, text }].slice(-WRONG_KEPT),
+  };
+}
+
+// ─── Definition ──────────────────────────────────────────────────────────────
+
+export const guardanapoDefinition: GameDefinition<
+  GuardanapoState,
+  GuardanapoAction,
+  GuardanapoPublicState,
+  GuardanapoPrivateState
+> = {
+  info: {
+    id: 'guardanapo',
+    name: 'Guardanapo',
+    description: 'Um desenha no celular, o desenho aparece na TV e a mesa toda tenta adivinhar.',
+    emoji: '✏️',
+    minPlayers: 3,
+    maxPlayers: 20,
+    estimatedMinutes: 10,
+    totalRounds: 1,
+    tags: ['desenho', 'palavras', 'times'],
+    roundOptions: [1, 2, 3], // how many times each person draws
+  },
+
+  refuse(players, settings) {
+    return settings['guardanapoMode'] === 'grupo' && players < GROUP_MIN ? `Em grupo, este jogo precisa de pelo menos ${GROUP_MIN} jogadores.` : null;
+  },
+
+  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}): GuardanapoState {
+    const order = shuffle(players.map((p) => p.id));
+    // Somebody may have left during the countdown: too few for teams still play, each on their own
+    const mode: GuardanapoMode = settings['guardanapoMode'] === 'grupo' && order.length >= GROUP_MIN ? 'grupo' : 'individual';
+    const teams: [string[], string[]] = mode === 'grupo' ? [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)] : [[], []];
+    const only = CATEGORIES.find((c) => c.id === settings['guardanapoCategory']);
+    const turnMs = settings['guardanapoTurnMs'];
+    const base: GuardanapoState = {
+      mode,
+      names: new Map(players.map((p) => [p.id, p.name])),
+      teams,
+      teamScores: [0, 0],
+      scores: new Map(players.map((p) => [p.id, 0])),
+      schedule: mode === 'grupo' ? groupSchedule(teams, rounds, Math.random() < 0.5 ? 0 : 1) : soloSchedule(order, rounds),
+      turnMs: typeof turnMs === 'number' && TURN_OPTIONS_MS.includes(turnMs) ? turnMs : DEFAULT_TURN_MS,
+      mixed: !only,
+      deck: shuffle(only ? ALL_WORDS.filter((w) => w.category === only) : ALL_WORDS),
+      used: [],
+      turn: 0,
+      subPhase: 'times',
+      since: Date.now(),
+      choices: [],
+      word: null,
+      shown: [],
+      ops: [],
+      points: 0,
+      hits: [],
+      effort: 0,
+      wrong: [],
+      guessNo: 0,
+      lastGuess: new Map(),
+      drawerPoints: 0,
+      teamPoints: [0, 0],
+      skipped: false,
+      gallery: [],
+      offlineSince: new Map(),
+    };
+    return mode === 'grupo' ? base : startTurn(base);
+  },
+
+  handleAction(state: GuardanapoState, playerId: string, action: GuardanapoAction): GuardanapoState {
+    const data = action.data as { index?: unknown; text?: unknown } | null;
+    if (state.subPhase === 'escolha') {
+      const index = data?.index;
+      return action.type === 'choose' && playerId === now(state).drawerId && typeof index === 'number' && state.choices[index] ? choose(state, index) : state;
+    }
+    if (state.subPhase !== 'desenho' || action.type !== 'guess') return state;
+    if (Date.now() - state.since >= state.turnMs) return state; // too late, the next tick ends the turn
+    return guess(state, playerId, data?.text);
+  },
+
+  draw(state: GuardanapoState, playerId: string, payload: unknown) {
+    const have = state.ops.length;
+    const { turn, from, ops } = (payload ?? {}) as { turn?: unknown; from?: unknown; ops?: unknown };
+    const no = { state, ok: false, count: have };
+    if (state.subPhase !== 'desenho' || playerId !== now(state).drawerId || turn !== state.turn || !Array.isArray(ops)) return no;
+    // Pieces missing before these: the phone sees the count and goes back to it
+    if (!Number.isInteger(from) || (from as number) < 0 || (from as number) > have) return no;
+    const fresh = ops.slice(have - (from as number), have - (from as number) + MAX_OPS).map(readOp); // what came twice is skipped
+    if (fresh.includes(null)) return no;
+    const added = fresh as DrawOp[];
+    const points = added.reduce((sum, op) => sum + ('p' in op ? op.p.length : 0), state.points);
+    if (have + added.length > MAX_OPS || points > MAX_POINTS) return { ...no, full: true };
+    return { state: added.length ? { ...state, points, ops: [...state.ops, ...added] } : state, ok: true, count: have + added.length };
+  },
+
+  getDrawing(state: GuardanapoState) {
+    return state.subPhase === 'times' ? null : { turn: state.turn, from: 0, ops: state.ops, by: now(state).drawerId };
+  },
+
+  getGallery(state: GuardanapoState): GalleryItem[] {
+    return state.gallery;
+  },
+
+  setActivePlayers(state: GuardanapoState, activeIds: string[]): GuardanapoState {
+    const offlineSince = new Map<string, number>();
+    for (const id of state.names.keys()) if (!activeIds.includes(id)) offlineSince.set(id, state.offlineSince.get(id) ?? Date.now());
+    return settle({ ...state, offlineSince });
+  },
+
+  tick(state: GuardanapoState): GuardanapoState {
+    const elapsed = Date.now() - state.since;
+    if (state.subPhase === 'times') return elapsed >= TIMES_MS ? startTurn(state) : state;
+    if (state.subPhase === 'fim') return state;
+    const gone = missingFor(state, now(state).drawerId);
+    if (state.subPhase === 'escolha') {
+      if (gone >= SWAP_MS) return swapDrawer(state);
+      return elapsed >= CHOOSE_MS && isHere(state, now(state).drawerId) ? choose(state, 0) : state;
+    }
+    if (elapsed >= state.turnMs) return finish(state);
+    if (gone >= BLANK_MS && !strokesOf(state.ops).length && !state.hits.length) return finish(state, true);
+    return hint(state);
+  },
+
+  isPhaseOver(state: GuardanapoState): boolean {
+    return state.subPhase === 'fim' && Date.now() - state.since >= END_MS;
+  },
+
+  nextPhase(state: GuardanapoState): GuardanapoState {
+    return startTurn({ ...state, turn: state.turn + 1 });
+  },
+
+  isGameOver(state: GuardanapoState): boolean {
+    return state.turn >= state.schedule.length - 1;
+  },
+
+  getPhaseScores(state: GuardanapoState): Record<string, number> {
+    const points = (id: string) => {
+      const team = teamOf(state, id);
+      if (team !== null) return state.teamPoints[team];
+      return id === now(state).drawerId ? state.drawerPoints : (state.hits.find((h) => h.id === id)?.points ?? 0);
+    };
+    return Object.fromEntries([...state.names.keys()].map((id) => [id, points(id)]));
+  },
+
+  getPublicState(state: GuardanapoState): GuardanapoPublicState {
+    const drawing = state.subPhase !== 'times';
+    const { drawerId, team } = now(state);
+    const solo = state.mode === 'individual';
+    const total = phaseMs(state);
+    return {
+      subPhase: state.subPhase,
+      mode: state.mode,
+      turn: state.turn,
+      totalTurns: state.schedule.length,
+      teams: solo ? null : [
+        { ids: state.teams[0], score: state.teamScores[0] },
+        { ids: state.teams[1], score: state.teamScores[1] },
+      ],
+      scores: solo ? Object.fromEntries(state.scores) : null,
+      drawerId: drawing ? drawerId : null,
+      drawerName: drawing ? (state.names.get(drawerId) ?? null) : null,
+      turnTeam: drawing ? team : null,
+      category: state.word?.category.label ?? (state.mixed ? null : (state.choices[0]?.category.label ?? null)),
+      mask: state.subPhase === 'desenho' ? maskOf(state) : null,
+      word: state.subPhase === 'fim' ? (state.word?.text ?? null) : null,
+      hits: state.hits,
+      guessers: guessersOf(state).length,
+      wrong: state.wrong,
+      drawerPoints: state.drawerPoints,
+      teamPoints: solo ? null : state.subPhase === 'fim' ? state.teamPoints : teamPointsNow(state),
+      counted: countedPerTeam(state),
+      skipped: state.skipped,
+      timeLeftMs: state.subPhase === 'fim' ? 0 : Math.max(0, total - (Date.now() - state.since)),
+      totalTimeMs: total,
+    };
+  },
+
+  getPrivateState(state: GuardanapoState, playerId: string): GuardanapoPrivateState {
+    const draws = state.subPhase !== 'times' && playerId === now(state).drawerId;
+    return {
+      words: draws && state.subPhase === 'escolha' ? state.choices.map((w) => ({ text: w.text, category: w.category.label })) : null,
+      word: draws || got(state, playerId) ? (state.word?.text ?? null) : null,
+      lastGuess: state.lastGuess.get(playerId) ?? null,
+    };
+  },
+
+  getTVView(): TVViewType {
+    return 'drawing';
+  },
+
+  getMobileController(state: GuardanapoState, playerId: string): MobileControllerType {
+    if (state.subPhase !== 'desenho') return 'waiting';
+    return playerId === now(state).drawerId ? 'draw' : got(state, playerId) ? 'waiting' : 'text';
+  },
+};

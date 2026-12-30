@@ -1,0 +1,212 @@
+import type { AvatarId, Player } from './player.js';
+import type { RoomPhase, RoomPublicState } from './room.js';
+import type { DrawingPayload, GalleryItem } from '../drawing.js';
+import type { Award, GameInfo, MobileControllerType, TVViewType } from './game.js';
+
+// ─── Client → Server ─────────────────────────────────────────────────────────
+
+export interface ClientToServerEvents {
+  // Host creates a new room
+  'room:create': (
+    payload: { hostName: string; hostAvatarId: AvatarId },
+    callback: (res: RoomCreateResponse) => void
+  ) => void;
+
+  // Player joins an existing room
+  'room:join': (
+    payload: { code: string; name: string; avatarId: AvatarId },
+    callback: (res: RoomJoinResponse) => void
+  ) => void;
+
+  // Reconnect after disconnect (uses stored playerId)
+  'room:reconnect': (
+    payload: { code: string; playerId: string },
+    callback: (res: RoomReconnectResponse) => void
+  ) => void;
+
+  // Leave for good. From the TV this closes the room for everyone
+  'room:leave': (
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Host selects a game from the library
+  'host:select-game': (
+    payload: { gameId: string },
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Host starts the game (from library screen)
+  'host:start-game': (
+    payload: { rounds?: number; settings?: GameSettings },
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Host cancels an active play session and returns to library
+  'host:cancel-game': (
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Host advances to next round / continues
+  'host:next': (
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Player action during a game
+  'game:action': (
+    payload: { type: string; data: unknown },
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // New pieces of the drawing. `count`: how many the server has, so the phone knows where to go on
+  'game:draw': (
+    payload: DrawingPayload,
+    callback: (res: DrawResponse) => void
+  ) => void;
+}
+
+// ─── Server → Client ─────────────────────────────────────────────────────────
+
+export interface ServerToClientEvents {
+  // Full room state sync (on join / reconnect)
+  'room:sync': (payload: RoomSyncPayload) => void;
+
+  // A player joined
+  'room:player-joined': (payload: { player: Player }) => void;
+
+  // A player disconnected
+  'room:player-disconnected': (payload: { playerId: string }) => void;
+
+  // A player reconnected
+  'room:player-reconnected': (payload: { player: Player }) => void;
+
+  // A player left for good
+  'room:player-left': (payload: { playerId: string }) => void;
+
+  // The TV dropped or came back
+  'room:host-status': (payload: { connected: boolean }) => void;
+
+  // The TV closed the room
+  'room:closed': () => void;
+
+  // Room phase changed (e.g. waiting → library → countdown → playing)
+  'room:phase-changed': (payload: RoomPhaseChangedPayload) => void;
+
+  // Countdown tick
+  'game:countdown': (payload: { seconds: number; gameId: string; gameName: string }) => void;
+
+  // Public game state update (broadcasted to everyone)
+  'game:state': (payload: GameStatePayload) => void;
+
+  // Private state update (sent only to the target player)
+  'game:private': (payload: GamePrivatePayload) => void;
+
+  // Pieces of the drawing, only for the TV and, when they come back, for who is drawing
+  'game:draw': (payload: DrawingPayload) => void;
+
+  // Every drawing of the game, only for the TV
+  'game:gallery': (payload: { items: GalleryItem[] }) => void;
+
+  // Phase ended — show results
+  'game:phase-results': (payload: GamePhaseResultsPayload) => void;
+
+  // Game over — show final ranking
+  'game:over': (payload: GameOverPayload) => void;
+
+  // Generic error
+  'error': (payload: { code: string; message: string }) => void;
+}
+
+// ─── Game settings ────────────────────────────────────────────────────────────
+
+export interface GameSettings {
+  perfilGuessMode?: 'unlimited' | 'one_per_tip' | 'limited';
+  perfilGuessLimit?: number; // used when perfilGuessMode === 'limited' (default 5)
+  quizTimeLimitMs?: number;  // ms per question (default 20_000)
+  pistasMode?: 'grupo' | 'individual'; // 3 Pistas: two teams (default) or everybody for themselves
+  pistasWords?: number;      // words to get per turn: 5, 10 (default) or 15
+  pistasTurnMs?: number;     // ms per turn: 45_000, 60_000 (default) or 90_000
+  pistasSkips?: number;      // skips per turn: 1, 3 (default) or 5
+  guardanapoMode?: 'individual' | 'grupo'; // everybody for themselves (default) or two teams
+  guardanapoTurnMs?: number; // ms to draw: 60_000, 90_000 (default) or 120_000
+  guardanapoCategory?: string; // one category id; all mixed when absent
+  quenteMode?: 'individual' | 'grupo'; // Tá Quente, Tá Frio
+  quenteGuessMs?: number;    // ms to guess: 20_000, 30_000 (default) or 45_000
+  saideiraMode?: 'individual' | 'grupo';
+  saideiraLives?: number;    // 2, 3 (default) or 5
+  chopeMode?: 'junto' | 'rivais'; // Sai um Chope!: one bar (default) or two
+  chopePace?: 'calmo' | 'normal' | 'fogo';
+  aldeiaDebateMs?: number;   // ms per debate: 60_000, 120_000 (default) or 180_000
+}
+
+// ─── Callback response shapes ─────────────────────────────────────────────────
+
+export interface GenericResponse {
+  ok: boolean;
+  error?: string;
+}
+
+export interface DrawResponse extends GenericResponse {
+  count: number; // -1: nobody is drawing here right now
+  full?: boolean; // the paper takes no more
+}
+
+export interface RoomCreateResponse extends GenericResponse {
+  code?: string;
+  playerId?: string;
+  room?: RoomPublicState;
+}
+
+export interface RoomJoinResponse extends GenericResponse {
+  playerId?: string;
+  room?: RoomPublicState;
+}
+
+export interface RoomReconnectResponse extends GenericResponse {
+  room?: RoomPublicState;
+}
+
+// ─── Event payload shapes ─────────────────────────────────────────────────────
+
+export interface RoomSyncPayload {
+  room: RoomPublicState;
+  myPlayerId: string;
+  availableGames: GameInfo[];
+  lanIp: string | null; // so the QR code works when the TV itself opened localhost
+}
+
+export interface RoomPhaseChangedPayload {
+  phase: RoomPhase;
+  room: RoomPublicState;
+}
+
+export interface GameStatePayload {
+  gameId: string;
+  round: number;
+  totalRounds: number;
+  tvView: TVViewType;
+  mobileController: MobileControllerType;
+  publicState: unknown;
+  timeLeftMs: number | null;
+  participants: string[]; // player ids in this game; anyone else is watching
+}
+
+export interface GamePrivatePayload {
+  gameId: string;
+  privateState: unknown;
+}
+
+export interface GamePhaseResultsPayload {
+  gameId: string;
+  round: number;
+  phaseScores: Record<string, number>; // delta points this round
+  players: Player[];                   // updated with accumulated score
+  publicState: unknown;                // final state of this round
+}
+
+export interface GameOverPayload {
+  gameId: string;
+  players: Player[]; // sorted by score desc
+  publicState: unknown;
+  awards?: Award[];
+  record?: { value: number; previous: number | null }; // the best of the night before this game
+}

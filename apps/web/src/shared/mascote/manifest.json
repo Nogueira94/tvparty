@@ -1,0 +1,462 @@
+[
+ {
+  "name": "feliz",
+  "group": "expressoes",
+  "label": "Feliz",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "empolgado",
+  "group": "expressoes",
+  "label": "Empolgado",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "surpreso",
+  "group": "expressoes",
+  "label": "Surpreso",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "pensativo",
+  "group": "expressoes",
+  "label": "Pensativo",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "confuso",
+  "group": "expressoes",
+  "label": "Confuso",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "triste",
+  "group": "expressoes",
+  "label": "Triste",
+  "frames": 10,
+  "fps": 9,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "bravo",
+  "group": "expressoes",
+  "label": "Bravo",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "piscando",
+  "group": "expressoes",
+  "label": "Piscando",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 4
+ },
+ {
+  "name": "apaixonado",
+  "group": "expressoes",
+  "label": "Apaixonado",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "com_sono",
+  "group": "expressoes",
+  "label": "Com sono",
+  "frames": 12,
+  "fps": 7,
+  "loop": true,
+  "size": 128,
+  "poster": 0
+ },
+ {
+  "name": "parado",
+  "group": "poses",
+  "label": "Parado",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "joinha",
+  "group": "poses",
+  "label": "Joinha",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "apontando",
+  "group": "poses",
+  "label": "Apontando",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "acenando",
+  "group": "poses",
+  "label": "Acenando",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "pensando",
+  "group": "poses",
+  "label": "Pensando",
+  "frames": 12,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "comemorando",
+  "group": "poses",
+  "label": "Comemorando",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "dancando",
+  "group": "poses",
+  "label": "Dançando",
+  "frames": 8,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "desafiando",
+  "group": "poses",
+  "label": "Desafiando",
+  "frames": 10,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "sorrindo",
+  "group": "poses",
+  "label": "Sorrindo",
+  "frames": 10,
+  "fps": 8,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "andando",
+  "group": "movimentos",
+  "label": "Andando",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "correndo",
+  "group": "movimentos",
+  "label": "Correndo",
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "pulando",
+  "group": "acoes",
+  "label": "Pulando",
+  "frames": 12,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 6
+ },
+ {
+  "name": "caindo",
+  "group": "acoes",
+  "label": "Caindo",
+  "frames": 10,
+  "fps": 12,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "levantando",
+  "group": "acoes",
+  "label": "Levantando",
+  "frames": 10,
+  "fps": 11,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "dando_um_tapa",
+  "group": "acoes",
+  "label": "Dando um tapa",
+  "frames": 10,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 5
+ },
+ {
+  "name": "dancando_festa",
+  "group": "acoes",
+  "label": "Dançando (festa)",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "comemorando_vitoria",
+  "group": "acoes",
+  "label": "Comemorando vitória",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "apontando_fala",
+  "group": "acoes",
+  "label": "Apontando (fala)",
+  "frames": 10,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "entrada",
+  "group": "cena",
+  "label": "Entrada",
+  "frames": 14,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 13
+ },
+ {
+  "name": "saida",
+  "group": "cena",
+  "label": "Saída",
+  "frames": 14,
+  "fps": 16,
+  "loop": false,
+  "size": 160,
+  "poster": 1
+ },
+ {
+  "name": "apresentando",
+  "group": "cena",
+  "label": "Apresentando",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "explicando",
+  "group": "cena",
+  "label": "Explicando",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "surpresa",
+  "group": "reacoes",
+  "label": "Surpresa!",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "uhul",
+  "group": "reacoes",
+  "label": "Uhul!",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "ops",
+  "group": "reacoes",
+  "label": "Ops!",
+  "frames": 10,
+  "fps": 10,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "que",
+  "group": "reacoes",
+  "label": "Quê?!",
+  "frames": 10,
+  "fps": 12,
+  "loop": false,
+  "size": 160,
+  "poster": 9
+ },
+ {
+  "name": "hahaha",
+  "group": "reacoes",
+  "label": "Hahaha!",
+  "frames": 8,
+  "fps": 14,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "segurando_placa",
+  "group": "objetos",
+  "label": "Segurando placa",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "segurando_trofeu",
+  "group": "objetos",
+  "label": "Segurando troféu",
+  "frames": 12,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "segurando_coracao",
+  "group": "objetos",
+  "label": "Segurando coração",
+  "frames": 10,
+  "fps": 10,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "segurando_dado",
+  "group": "objetos",
+  "label": "Segurando dado",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 160,
+  "poster": 0
+ },
+ {
+  "name": "fx_estrelas",
+  "group": "efeitos",
+  "label": "Estrelas",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_coracoes",
+  "group": "efeitos",
+  "label": "Corações",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_confetes",
+  "group": "efeitos",
+  "label": "Confetes",
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_faiscas",
+  "group": "efeitos",
+  "label": "Faíscas",
+  "frames": 8,
+  "fps": 12,
+  "loop": true,
+  "size": 64,
+  "poster": 0
+ },
+ {
+  "name": "fx_fumaca",
+  "group": "efeitos",
+  "label": "Fumaça",
+  "frames": 10,
+  "fps": 14,
+  "loop": false,
+  "size": 64,
+  "poster": 5
+ }
+]
