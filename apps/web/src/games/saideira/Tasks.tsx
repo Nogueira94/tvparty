@@ -87,7 +87,7 @@ function Fill({ c, finish }: Props<'encher'>) {
       <div className="relative h-[92%] w-[min(62%,15rem)]">
         <div ref={pour} className="absolute -top-8 bottom-4 left-1/2 w-4 -translate-x-1/2 bg-beer opacity-0" />
         <div className="absolute inset-0 border-[0.6rem] border-t-0 border-foam bg-ink/50 shadow-[0_0_0_0.25rem_#1C0C33]">
-          <div ref={beer} className="absolute inset-x-0 bottom-0 bg-beer"><div className="absolute inset-y-0 left-0 w-4 bg-amber" /><div className="absolute inset-y-0 right-3 w-2 bg-white/40" /><div className="absolute inset-x-0 bottom-full h-3 bg-foam" /></div>
+          <div ref={beer} data-beer className="absolute inset-x-0 bottom-0 bg-beer"><div className="absolute inset-y-0 left-0 w-4 bg-amber" /><div className="absolute inset-y-0 right-3 w-2 bg-white/40" /><div className="absolute inset-x-0 bottom-full h-3 bg-foam" /></div>
           <div className="absolute inset-x-0 bg-lima/40" style={{ bottom: `${c.line - c.tol}%`, height: `${c.tol * 2}%` }} />
           <div className="absolute -left-6 -right-6 h-1 bg-lima" style={{ bottom: `${c.line}%` }}><span className="absolute inset-x-0 bottom-2 text-center font-display text-2xl leading-none text-lima">até aqui</span></div>
         </div>

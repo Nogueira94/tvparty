@@ -107,7 +107,7 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager)
       cb({ ok: true, room: room.toPublicState() });
       sync(room, room.hostId);
       socket.to(room.code).emit('room:host-status', { connected: true });
-      room.gameRunner?.sendDrawing(socket.id, room.hostId);
+      room.gameRunner?.sendOwn(socket.id, room.hostId);
       room.gameRunner?.syncTo(socket.id, room.hostId);
       return;
     }
@@ -119,7 +119,7 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager)
     cb({ ok: true, room: room.toPublicState() });
     socket.to(room.code).emit('room:player-reconnected', { player });
     sync(room, player.id);
-    room.gameRunner?.sendDrawing(socket.id, player.id);
+    room.gameRunner?.sendOwn(socket.id, player.id);
     room.gameRunner?.playersChanged();
     room.gameRunner?.syncTo(socket.id, player.id);
   });

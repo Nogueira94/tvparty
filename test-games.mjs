@@ -506,7 +506,8 @@ const tests = {
       await a.act('guess', { value: point, done: false }); await giver.act('guess', { value: point, done: true });
       if (turn === 1) {
         const id = a.id; a.drop(); await sleep(150); const back = new Client('a again'); await back.ask('room:reconnect', { code: t.code, playerId: id });
-        await back.until('own guess', () => back.priv?.myGuess === point); check(back.pub.target === null && back.priv.target === null, 'still a secret'); t.players[t.players.indexOf(a)] = back; a = back;
+        await back.until('own guess', () => back.priv?.myGuess === point); await back.until('the table', () => back.pub);
+        const first = (event) => back.log.findIndex((l) => l.event === event); check(first('game:private') < first('game:state'), 'own guess comes before the screen that shows it'); check(back.pub.target === null && back.priv.target === null, 'still a secret'); t.players[t.players.indexOf(a)] = back; a = back;
       }
       same([t.tv.pub.subPhase, t.tv.pub.guesses], ['palpite', null], 'guesses are nobody else\'s business');
       await a.act('guess', { value: point, done: true }); await b.act('guess', { value: point > 50 ? 0 : 100, done: true });

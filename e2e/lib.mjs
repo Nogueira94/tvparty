@@ -66,6 +66,8 @@ export async function openPage({ w, h, touch = false, url, label, init }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
+  // CPU_SLOWDOWN=4 plays on a machine four times slower, like the ones that run the pipeline
+  if (process.env.CPU_SLOWDOWN) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_SLOWDOWN });
   watch(page, label);
   await page.goto(url);
   return page;
@@ -110,6 +112,23 @@ export async function whoSees(pages, text, ms = 12_000) {
     for (const p of pages) if (await p.getByText(text).first().isVisible()) return p;
   }
   throw new Error(`ninguém viu ${text}`);
+}
+
+/**
+ * Remembers every text matching the patterns, however briefly it shows. A screenshot can take longer
+ * than the message on the screen, so looking for it afterwards is not reliable.
+ */
+export async function recorder(page, patterns) {
+  await page.evaluate((sources) => {
+    const list = sources.map((s) => new RegExp(s));
+    window.__seen = new Set();
+    setInterval(() => { const text = document.body.innerText; for (const re of list) { const m = re.exec(text); if (m) window.__seen.add(m[0]); } }, 60);
+  }, patterns.map((p) => p.source));
+  return {
+    seen: (text) => page.evaluate((t) => window.__seen.has(t), text),
+    until: (text, timeout = 12_000) => page.waitForFunction((t) => window.__seen.has(t), text, { timeout }),
+    clear: () => page.evaluate(() => window.__seen.clear()),
+  };
 }
 
 /** Procura texto cortado, coisas fora da tela e, na TV, letra pequena demais para o sofá. */

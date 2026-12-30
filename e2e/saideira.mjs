@@ -8,8 +8,10 @@ async function solve(p) {
   const box = p.getByTestId('tarefa'), kind = await box.getAttribute('data-kind'), b = await box.boundingBox(), cx = b.x + b.width / 2;
   switch (kind) {
     case 'encher': {
-      const g = box.locator('[data-line]'), ms = (+(await g.getAttribute('data-line')) / +(await g.getAttribute('data-speed'))) * 1000;
-      await p.mouse.move(cx, b.y + b.height * 0.6); await p.mouse.down(); await L.wait(ms - 15); await p.mouse.up(); break;
+      await p.mouse.move(cx, b.y + b.height * 0.6); await p.mouse.down();
+      // Watches the beer rise and lets go a frame or two early, as the finger takes a moment
+      await p.evaluate(() => new Promise((res) => { const box = document.querySelector('[data-line]'), beer = box.querySelector('[data-beer]'); (function look() { if (parseFloat(beer.style.height) >= box.dataset.line - box.dataset.speed * 0.03) res(); else requestAnimationFrame(look); })(); setTimeout(res, 5000); }));
+      await p.mouse.up(); break;
     }
     case 'mosca': for (let i = 0; i < 40 && (await p.getByRole('button', { name: 'Mosca' }).count()); i++) {
       const f = await p.getByRole('button', { name: 'Mosca' }).boundingBox().catch(() => null); if (!f) break; await p.touchscreen.tap(f.x + f.width / 2, f.y + f.height / 2); await L.wait(190);
@@ -23,7 +25,7 @@ async function solve(p) {
     case 'sequencia': { const n = await box.getByRole('button').count(); for (let i = 1; i <= n; i++) await tap(p, box.getByRole('button', { name: `Bolacha ${i}`, exact: true })); break; }
     case 'brinde': {
       // O dedo leva um instante para chegar: mira um pouco antes
-      await p.evaluate(() => new Promise((res) => { const g = document.querySelector('[data-testid=copo-solto]'); let was = +g.dataset.at; (function look() { const at = +g.dataset.at, step = at - was; was = at; if (Math.abs(at + step * 1.5) < Math.max(2, Math.abs(step))) res(); else requestAnimationFrame(look); })(); }));
+      await p.evaluate(() => new Promise((res) => { const g = document.querySelector('[data-testid=copo-solto]'); let was = +g.dataset.at; (function look() { const at = +g.dataset.at, step = at - was; was = at; if (Math.abs(at + step * 1.5) < Math.max(2, Math.abs(step))) res(); else requestAnimationFrame(look); })(); setTimeout(res, 5000); }));
       await p.touchscreen.tap(cx, b.y + b.height * 0.4); break;
     }
     case 'limpar': for (const s of await box.locator('[data-stain]').all()) { const r = await s.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.mouse.move(x - 20, y); await p.mouse.down(); for (let k = 0; k < 4; k++) await p.mouse.move(x + (k % 2 ? -25 : 25), y, { steps: 3 }); await p.mouse.up(); } break;
@@ -76,21 +78,31 @@ async function gestos() {
 async function partida() {
   const tv = await L.openTV(), code = await L.createRoom(tv, 'Saideira'), all = [await L.phone(code, 0), await L.phone(code, 1, { w: 320, h: 568 }), await L.phone(code, 2, { w: 844, h: 390 }), await L.phone(code, 3)];
   const option = (row, name) => tv.getByRole('group', { name: row }).getByRole('button', { name, exact: true }).click(); await option('Chopes por pessoa', '2'); await option('Rodadas', '1'); await tv.getByText(/cerca de 1 min/).waitFor(); await L.wait(200); await L.shot(tv, 'sd-sala'); await L.start(tv);
-  const [ana, , ze, chato] = all; let flew = false, champion = false; const solved = {};
-  for (let no = 1; no <= 16 && !champion; no++) {
-    await tv.getByText(`desafio ${no}`).waitFor(); await tv.getByTestId('grito').waitFor(); if (no === 1) { await L.wait(500); await L.shot(tv, 'sd-ordem'); await L.shot(ana, 'sd-cel-ordem'); }
+  const [ana, , ze, chato] = all; let flew = false, hit = false, champion = false; const solved = {};
+  const back = `${chato.who} voltou ao balcão!`, forgiven = 'A casa perdoa!', tape = await L.recorder(tv, [new RegExp(back), new RegExp(forgiven)]);
+  const present = `Presente de ${chato.who}!`, gift = await L.recorder(ze, [new RegExp(present)]);
+  // The game does not wait for a slow browser: always play the task that is on the TV now
+  const upcoming = async (after) => { const h = await tv.waitForFunction((n) => { const t = document.body.innerText; return /A saideira é de/.test(t) ? -1 : +(/desafio (\d+)/.exec(t)?.[1] ?? 0) > n && document.querySelector('[data-testid=grito]') ? +/desafio (\d+)/.exec(t)[1] : 0; }, after, { timeout: 15_000 }); return h.jsonValue(); };
+  for (let no = await upcoming(0); no > 0; no = await upcoming(no)) {
+    if (no === 1) { await L.wait(500); await L.shot(tv, 'sd-ordem'); await L.shot(ana, 'sd-cel-ordem'); }
     const pick = chato.getByRole('button', { name: ze.who }); let napkin = false;
-    if (await pick.isVisible()) { await L.shot(chato, 'sd-cel-chato'); await pick.click(); await chato.getByText(`Mirando em ${ze.who}`).waitFor(); await tv.getByText(`${chato.who} jogou um guardanapo em ${ze.who}!`).waitFor(); napkin = flew = true; }
-    await ana.getByTestId('tarefa').waitFor(); if (napkin) { await ze.getByTestId('guardanapo-voador').waitFor(); await ze.getByText(`Presente de ${chato.who}!`).waitFor(); await L.shot(ze, 'sd-cel-guardanapo'); L.ok(!(await ana.getByTestId('guardanapo-voador').count()), 'só no rosto de um'); }
-    const kind = await solve(ana); solved[kind] = await ana.getByText('Feito!').or(ana.getByText(/Salvo|melhor|perdoa/)).first().waitFor({ timeout: 9000 }).then(() => true, () => false);
+    if (await pick.isVisible()) { await L.shot(chato, 'sd-cel-chato'); await pick.click(); await chato.getByText(`Mirando em ${ze.who}`).waitFor(); await tv.getByText(`${chato.who} jogou um guardanapo em ${ze.who}!`).waitFor(); await tape.clear(); napkin = flew = true; }
+    await ana.getByTestId('tarefa').waitFor();
+    // Everybody plays at once, as in a real match. First only the pest gets it wrong; later, all but Ana
+    const others = all.slice(1).map(async (p) => {
+      if (!(await p.getByTestId('tarefa').waitFor({ timeout: 1500 }).then(() => true, () => false))) return;
+      if (napkin && p === ze) { await gift.until(present); await L.shot(ze, 'sd-cel-guardanapo'); L.ok(!(await ana.getByTestId('guardanapo-voador').count()), 'só no rosto de um'); }
+      await (p === chato || flew ? fail(p) : solve(p)).catch(() => {});
+    });
+    // Out of time counts as a miss: the gestures have a test of their own
+    const kind = await ana.getByTestId('tarefa').getAttribute('data-kind'); await Promise.all([solve(ana).catch(() => {}), ...others]);
+    solved[kind] = await ana.getByText('Feito!').or(ana.getByText(/Salvo|melhor|perdoa/)).first().waitFor({ timeout: 9000 }).then(() => true, () => false);
     if (no === 1) { await L.wait(150); await L.shot(tv, 'sd-valendo'); }
-    // Primeiro só o chato erra; depois, todos menos a Ana
-    for (const p of all.slice(1)) if (await p.getByTestId('tarefa').isVisible()) { if (p === chato || flew) await fail(p).catch(() => {}); else await solve(p).catch(() => {}); }
-    await tv.getByTestId('veredito').or(tv.getByText(/A saideira é de/)).first().waitFor({ timeout: 12_000 }); await L.wait(450); await L.shot(tv, `sd-placar-${no}`); if (napkin) { L.ok(await tv.getByText(`${chato.who} voltou ao balcão!`).count(), 'o chato volta'); await L.shot(chato, 'sd-cel-voltou'); }
-    await tv.getByText(`desafio ${no + 1}`).or(tv.getByText(/A saideira é de/)).first().waitFor({ timeout: 9000 }); champion = await tv.getByText(/A saideira é de/).isVisible();
+    await tv.getByTestId('veredito').or(tv.getByText(/A saideira é de/)).first().waitFor({ timeout: 12_000 }); await L.wait(450); await L.shot(tv, `sd-placar-${no}`);
+    if (napkin) { hit = await tape.seen(back); L.ok(hit || await tape.seen(forgiven), `o chato volta (${kind})`); await L.shot(chato, 'sd-cel-voltou'); }
   }
-  L.ok(champion, 'alguém ganha'); L.ok(flew, 'teve guardanapo'); L.ok(Object.values(solved).every(Boolean), `desafios resolvidos: ${JSON.stringify(solved)}`); await tv.getByText(`A saideira é de ${ana.who}!`).waitFor(); await ana.getByText('A saideira é sua!').waitFor(); await L.shot(tv, 'sd-fim');
-  await L.next(tv); await tv.getByRole('list', { name: 'Troféus' }).getByText('Chato Profissional').waitFor(); await L.wait(3200); await L.shot(tv, 'sd-final'); await ana.getByText('Você ganhou!').waitFor(); await chato.getByText('Chato Profissional').waitFor(); await L.shot(chato, 'sd-cel-final');
+  champion = await tv.getByText(/A saideira é de/).isVisible(); L.ok(champion, 'alguém ganha'); L.ok(flew, 'teve guardanapo'); L.ok(Object.values(solved).filter((x) => !x).length <= 1, `desafios resolvidos: ${JSON.stringify(solved)}`); await tv.getByText(`A saideira é de ${ana.who}!`).waitFor(); await ana.getByText('A saideira é sua!').waitFor(); await L.shot(tv, 'sd-fim');
+  await L.next(tv); await tv.getByRole('list', { name: 'Troféus' }).waitFor(); if (hit) await tv.getByRole('list', { name: 'Troféus' }).getByText('Chato Profissional').waitFor(); await L.wait(3200); await L.shot(tv, 'sd-final'); await ana.getByText('Você ganhou!').waitFor(); if (hit) await chato.getByText('Chato Profissional').waitFor(); await L.shot(chato, 'sd-cel-final');
 }
 
 async function grupo() {

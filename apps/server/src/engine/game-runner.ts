@@ -86,8 +86,12 @@ export class GameRunner {
     return true;
   }
 
-  /** Goes ahead of any other news: whoever draws must have it before their paper shows up. */
-  sendDrawing(socketId: string, playerId: string): void {
+  /**
+   * What only this player knows, ahead of any other news after a reconnection. The public state is what
+   * puts a screen up, and that screen starts from the private one: a guess, or a drawing half done.
+   */
+  sendOwn(socketId: string, playerId: string): void {
+    if (this.room.phase === 'playing') this.sendPrivate(playerId);
     const drawing = this.started ? this.game.getDrawing?.(this.state) : null;
     if (drawing && (playerId === this.room.hostId || playerId === drawing.by)) {
       this.io.to(socketId).emit('game:draw', { turn: drawing.turn, from: 0, ops: drawing.ops });
