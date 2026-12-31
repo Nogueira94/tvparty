@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is on screen while the game loads -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/night" />
+    <item>
+        <bitmap android:antialias="false" android:filter="false" android:gravity="center" android:src="@drawable/opening_logo" />
+    </item>
+</layer-list>

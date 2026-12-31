@@ -51,6 +51,7 @@ test-games.mjs  Protocol tests: rooms and every game
 e2e             Matches in the browser, sound and a layout inspector
 scripts         The pipeline (pnpm check) and the container check
 docs            Design of the games and the product concept
+android-tv      The app for the TV: opens the site full screen
 mascot          Caneco: sprites, the generator and an Android version
 ```
 
@@ -132,6 +133,10 @@ PORT=8080 pnpm start  # site and server on the same port (3001 by default)
 ```
 
 Use a single process: rooms live in memory, so restarting the server ends the matches. Behind a proxy, allow WebSocket on `/socket.io` and set `TRUST_PROXY=1` (see [Security](#security)). `GET /health` answers when the server is up.
+
+## The app for the TV
+
+An app for Fire TV, Google TV and Android TV that opens the site of the game full screen, with an icon on the home screen and support for the remote control. The game is not inside it, so changing the site never needs a new app. Download it from the [releases](https://github.com/Nogueira94/tvparty/releases). How to install, build and test it: [`docs/android-tv.md`](docs/android-tv.md).
 
 ## Security
 

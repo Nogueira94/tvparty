@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV Party Games</string>
+    <string name="no_browser">Falta uma peça nesta TV: o navegador interno (WebView). Atualize o sistema nas Configurações e abra o jogo de novo.</string>
+</resources>
