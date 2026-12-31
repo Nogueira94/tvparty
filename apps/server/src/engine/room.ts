@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type {
   Player,
   AvatarId,
@@ -7,10 +7,16 @@ import type {
 } from '@tv-party-games/shared';
 import type { GameDefinition } from '@tv-party-games/shared';
 import type { GameRunner } from './game-runner.js';
+import { Bucket } from '../socket/limits.js';
+
+const hashOf = (secret: string) => createHash('sha256').update(secret).digest();
 
 export interface RoomOptions {
   code: string;
   hostSocketId: string;
+  tvId?: string | null;
+  address?: string;            // who opened it, for the limits
+  seats?: Map<string, Room>;   // socket → room, shared by all the rooms
 }
 
 export class Room {
@@ -27,20 +33,68 @@ export class Room {
   gameRunner: GameRunner | null = null;
   /** The best of the night in games that are played against a number. */
   records: Record<string, number> = {};
+  /** A random number kept by the browser of the TV, to know what it has already played. */
+  readonly tvId: string | null;
+  /** Game → what was already played on this TV, the oldest first. */
+  seen: Map<string, string[]> = new Map();
 
   // Map playerId → socketId for broadcasting private state
   private socketMap: Map<string, string> = new Map();
+  /** playerId → hash of the secret that opens the seat. The ids are public: everybody in the room sees them. */
+  private locks: Map<string, Buffer> = new Map();
+  private readonly seats: Map<string, Room>;
+  readonly address: string;
+  /** Since when nobody is here. */
+  emptySince: number | null = null;
+  /** Matches that may still go to the statistics: a party plays fewer, and a program does not fill the disk. */
+  readonly notes = new Bucket(20, 1);
 
   constructor(options: RoomOptions) {
     this.code = options.code;
-    this.hostId = uuidv4();
+    this.tvId = options.tvId ?? null;
+    this.address = options.address ?? '';
+    this.seats = options.seats ?? new Map();
+    this.hostId = randomUUID();
     // TV host tracked in socketMap only — NOT added to players Map
-    this.socketMap.set(this.hostId, options.hostSocketId);
+    this.sit(this.hostId, options.hostSocketId);
+  }
+
+  private sit(id: string, socketId: string): void {
+    const before = this.socketMap.get(id);
+    if (before !== undefined) this.seats.delete(before);
+    this.socketMap.set(id, socketId);
+    this.seats.set(socketId, this);
+    this.emptySince = null;
+  }
+
+  private stand(id: string): void {
+    const socketId = this.socketMap.get(id);
+    if (socketId !== undefined) this.seats.delete(socketId);
+    this.socketMap.delete(id);
+    this.locks.delete(id);
+  }
+
+  /** A new secret for this seat. It goes to that device alone, and here only its hash stays. */
+  lock(id: string): string {
+    const secret = randomBytes(24).toString('base64url');
+    this.locks.set(id, hashOf(secret));
+    return secret;
+  }
+
+  opens(id: unknown, secret: unknown): id is string {
+    const hash = typeof id === 'string' ? this.locks.get(id) : undefined;
+    return !!hash && typeof secret === 'string' && timingSafeEqual(hash, hashOf(secret));
+  }
+
+  /** The room is over: nobody sits here any more. */
+  close(): void {
+    this.gameRunner?.destroy();
+    for (const id of [...this.socketMap.keys()]) this.stand(id);
   }
 
   addPlayer(name: string, avatarId: AvatarId, socketId: string): Player {
     const player: Player = {
-      id: uuidv4(),
+      id: randomUUID(),
       name: this.uniqueName(name),
       avatarId,
       score: 0,
@@ -50,7 +104,7 @@ export class Room {
       joinedAt: Date.now(),
     };
     this.players.set(player.id, player);
-    this.socketMap.set(player.id, socketId);
+    this.sit(player.id, socketId);
     return player;
   }
 
@@ -64,13 +118,34 @@ export class Room {
     }
   }
 
+  /** Goes to the end of the list: the last to come back. */
+  remember(gameId: string, keys: readonly string[]): void {
+    const now = new Set(keys);
+    this.seen.set(gameId, [...(this.seen.get(gameId) ?? []).filter((k) => !now.has(k)), ...now]);
+  }
+
+  /** From other nights. It arrives late, so what was played in the meantime stays at the end. */
+  recall(before: Record<string, string[]>): void {
+    for (const [gameId, keys] of Object.entries(before)) {
+      const tonight = this.seen.get(gameId) ?? [];
+      this.seen.set(gameId, keys);
+      this.remember(gameId, tonight);
+    }
+  }
+
   removePlayer(playerId: string): void {
     this.players.delete(playerId);
-    this.socketMap.delete(playerId);
+    this.stand(playerId);
+    this.noteWhoIsHere();
   }
 
   isEmpty(): boolean {
     return !this.hostConnected && ![...this.players.values()].some((p) => p.connected);
+  }
+
+  /** After somebody goes away. */
+  noteWhoIsHere(): void {
+    this.emptySince = this.isEmpty() ? this.emptySince ?? Date.now() : null;
   }
 
   stopGame(): void {
@@ -84,13 +159,18 @@ export class Room {
     const player = this.players.get(playerId);
     if (!player) return null;
     player.connected = true;
-    this.socketMap.set(playerId, socketId);
+    this.sit(playerId, socketId);
     return player;
   }
 
   reconnectHostSocket(socketId: string): void {
     this.hostConnected = true;
-    this.socketMap.set(this.hostId, socketId);
+    this.sit(this.hostId, socketId);
+  }
+
+  disconnectHost(): void {
+    this.hostConnected = false;
+    this.noteWhoIsHere();
   }
 
   disconnectPlayer(socketId: string): Player | null {
@@ -99,6 +179,7 @@ export class Room {
     const player = this.players.get(playerId);
     if (!player) return null; // host is in socketMap but not players — returns null, no broadcast
     player.connected = false;
+    this.noteWhoIsHere();
     return player;
   }
 

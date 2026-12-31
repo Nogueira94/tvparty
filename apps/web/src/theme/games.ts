@@ -10,7 +10,7 @@ export interface GameTheme {
   song: SongName;
 }
 
-export const GAME_ORDER = ['quiz-battle', 'profile', 'code-breaker', 'napkin-draw', 'three-clues', 'last-call', 'order-up', 'hot-or-cold', 'powder-keg', 'detective', 'sleeping-village'];
+export const GAME_ORDER = ['quiz-battle', 'profile', 'stop', 'code-breaker', 'napkin-draw', 'three-clues', 'last-call', 'order-up', 'hot-or-cold', 'powder-keg', 'detective', 'sleeping-village'];
 
 export const GAME_THEME: Record<string, GameTheme> = {
   'quiz-battle': {
@@ -92,6 +92,14 @@ export const GAME_THEME: Record<string, GameTheme> = {
     pitch: 'Deixaram um barril estranho aqui. Alguém trouxe o manual?',
     pitchAnim: 'surprise',
     song: 'fuse',
+  },
+  stop: {
+    color: '#D8F05A',
+    tagline: 'Um tema, uma letra e muita pressa',
+    steps: ['A TV sorteia um tema e uma letra', 'Escreva no celular antes do tempo acabar', 'Resposta suspeita? Aperte TROLLOU!'],
+    pitch: 'Fruta com X? Pode inventar. Mas a mesa vai julgar!',
+    pitchAnim: 'challenging',
+    song: 'scribble',
   },
   'sleeping-village': {
     color: '#A79BFF',

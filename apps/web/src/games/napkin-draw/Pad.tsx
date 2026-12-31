@@ -11,6 +11,13 @@ import { sfx } from '../../audio/sound.ts';
 
 const SEND_EVERY_MS = 50;
 const RETRY_MS = 500;
+/** After a while without signal there is a lot to send, and the server refuses very large messages. */
+const PIECE = { ops: 300, points: 8_000 };
+function nextPiece(ops: DrawOp[], from: number): DrawOp[] {
+  let to = from, points = 0;
+  while (to < ops.length && to - from < PIECE.ops && points < PIECE.points) { const op = ops[to++]!; if ('p' in op) points += op.p.length; }
+  return ops.slice(from, to);
+}
 const logOf = (turn: number): DrawOp[] => {
   const d = useRoomStore.getState().drawing;
   return d?.turn === turn ? d.ops : [];
@@ -50,7 +57,7 @@ function usePaper(turn: number) {
       if (busy || closed || sent >= ops.length || !socket.connected || performance.now() < rest) return;
       busy = true;
       const from = sent;
-      socket.timeout(4000).emit('game:draw', { turn, from, ops: ops.slice(from) }, (err, res) => {
+      socket.timeout(4000).emit('game:draw', { turn, from, ops: nextPiece(ops, from) }, (err, res) => {
         busy = false;
         if (err || res.count < 0) { rest = performance.now() + RETRY_MS; return; }
         sent = Math.min(res.count, logOf(turn).length);

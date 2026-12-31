@@ -34,7 +34,8 @@ export function useSocketSetup(): void {
       useRoomStore.getState().setMyPlayerId(payload.myPlayerId);
       useRoomStore.getState().setAvailableGames(payload.availableGames);
       useRoomStore.setState({ lanIp: payload.lanIp, restoring: false, error: null });
-      saveSession({ code: payload.room.code, playerId: payload.myPlayerId });
+      // Coming back to a seat, the secret is the one this tab already has
+      saveSession({ code: payload.room.code, playerId: payload.myPlayerId, secret: payload.secret ?? readSession()?.secret ?? '' });
     });
 
     socket.on('room:phase-changed', (payload) => {

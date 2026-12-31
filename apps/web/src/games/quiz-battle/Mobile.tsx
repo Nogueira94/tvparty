@@ -37,13 +37,13 @@ export default function QuizBattleMobile() {
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3 pt-2">
       <div className="flex px-1"><BeerTimer leftMs={pub.timeLeftMs} totalMs={pub.totalTimeMs} compact /></div>
       <p className="px-1 text-center text-lg font-semibold leading-snug">{pub.question?.text}</p>
-      <div className="grid min-h-0 flex-1 auto-rows-fr gap-1.5 landscape:grid-cols-2">
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-1.5 landscape:grid-cols-2">
         {pub.question?.options.map((opt, i) => (
           <button key={i} type="button" onClick={() => answer(i)}
             className="px press flex min-h-0 items-center gap-4 px-3 text-left text-ink" style={{ ['--bg' as string]: snackFor(i).color }}>
             <span className="shrink-0 bg-foam p-1.5"><Snack index={i} size={3.25} /></span>
             <span className="font-display text-3xl">{OPTION_LETTERS[i]}</span>
-            <span className={`min-w-0 flex-1 break-words font-bold leading-tight ${opt.length > 18 ? 'text-lg' : 'text-xl'}`}>{opt}</span>
+            <span className={`min-w-0 flex-1 hyphens-auto break-words font-bold leading-tight ${opt.length > 18 ? 'text-lg' : 'text-xl'}`}>{opt}</span>
           </button>
         ))}
       </div>

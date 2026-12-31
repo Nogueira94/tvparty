@@ -1,8 +1,10 @@
-import type { Award, GameDefinition, MobileControllerType, Player, TVViewType } from '@tv-party-games/shared';
+import type { Award, GameDefinition, MobileControllerType, PlayedItem, Player, TVViewType } from '@tv-party-games/shared';
 import { shuffle } from '../text.js';
 import { groupSchedule, soloSchedule } from '../napkin-draw/schedule.js';
 import type { TeamIndex, Turn } from '../napkin-draw/schedule.js';
-import { SCALES } from './scales.js';
+import { deal } from '../../content/deck.js';
+import { scalesDeck } from './scales.js';
+import type { Scale } from './scales.js';
 
 /*
  * One person sees a secret point between two opposites and writes a clue that belongs there.
@@ -54,7 +56,6 @@ export type HotOrColdAction =
   | { type: 'swap'; data: unknown }
   | { type: 'guess'; data: { value: number; done: boolean } };
 
-type Scale = readonly [string, string];
 
 interface HotOrColdState {
   mode: HotOrColdMode;
@@ -180,7 +181,7 @@ export const hotOrColdDefinition: GameDefinition<HotOrColdState, HotOrColdAction
     return settings['hotOrColdMode'] === 'group' && players < GROUP_MIN ? `Em grupo, este jogo precisa de pelo menos ${GROUP_MIN} jogadores.` : null;
   },
 
-  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}): HotOrColdState {
+  initialize(players: Player[], rounds: number, settings: Record<string, unknown> = {}, seen?: readonly string[]): HotOrColdState {
     const order = shuffle(players.map((p) => p.id));
     const mode: HotOrColdMode = settings['hotOrColdMode'] === 'group' && order.length >= GROUP_MIN ? 'group' : 'individual';
     const teams: [string[], string[]] = mode === 'group' ? [order.filter((_, i) => i % 2 === 0), order.filter((_, i) => i % 2 === 1)] : [[], []];
@@ -191,7 +192,7 @@ export const hotOrColdDefinition: GameDefinition<HotOrColdState, HotOrColdAction
       teamScores: [0, 0],
       schedule: mode === 'group' ? groupSchedule(teams, rounds, Math.random() < 0.5 ? 0 : 1) : soloSchedule(order, rounds),
       guessMs: typeof guessMs === 'number' && GUESS_OPTIONS_MS.includes(guessMs) ? guessMs : DEFAULT_GUESS_MS,
-      deck: shuffle(SCALES),
+      deck: deal(scalesDeck, seen),
       turn: 0,
       subPhase: 'teams',
       since: Date.now(),
@@ -238,6 +239,11 @@ export const hotOrColdDefinition: GameDefinition<HotOrColdState, HotOrColdAction
       case 'guess': return elapsed >= state.guessMs + GRACE_MS ? reveal(state) : state;
       default: return state;
     }
+  },
+
+  getPlayed(state: HotOrColdState): PlayedItem[] {
+    // The one on the table is at the bottom of the pile
+    return state.subPhase === 'teams' ? [] : [{ key: scalesDeck.key(state.deck[state.deck.length - 1]!), answers: 0, hits: 0 }];
   },
 
   isPhaseOver(state: HotOrColdState): boolean {

@@ -1,3 +1,6 @@
+import { isText } from '../../content/deck.js';
+import type { Deck } from '../../content/deck.js';
+
 /** Things everybody in Brazil can picture, and that three single words can point at. */
 const WORDS = `
 praia sorvete futebol cachorro gato churrasco carnaval violão bicicleta guarda-chuva
@@ -32,3 +35,11 @@ const PHRASES = [
 ];
 
 export const secretWords: string[] = [...WORDS, ...PHRASES];
+
+export const cluesDeck: Deck<string> = {
+  id: 'three-clues',
+  starter: secretWords,
+  min: 100, // a long match in a big table
+  key: (word) => word,
+  read: (x) => (isText(x, 22) ? x : null),
+};

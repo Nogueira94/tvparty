@@ -1,3 +1,6 @@
+import { isRecord, isText, isTexts } from '../../content/deck.js';
+import type { Deck } from '../../content/deck.js';
+
 export type ProfileCategory = 'person' | 'place' | 'thing' | 'year';
 
 export interface ProfileSubject {
@@ -134,8 +137,8 @@ export const profileSubjects: ProfileSubject[] = [
       'Criou produtos de consumo icônicos.',
       'Vivia de calça jeans e blusa preta de gola alta.',
       'Apresentou produtos em eventos famosos chamados "Keynotes".',
-      'Fundou também uma empresa de animação famosa.',
-      'A empresa de animação se chama Pixar.',
+      'Também foi dono de um estúdio de animação.',
+      'O estúdio de animação é a Pixar.',
       'Foi demitido e depois voltou para a própria empresa.',
       'Lançou o iPod, o iPhone e o iPad.',
       'A empresa que cofundou é a Apple.',
@@ -164,12 +167,12 @@ export const profileSubjects: ProfileSubject[] = [
       'Teve também uma relação com Marco Antônio.',
       'Morreu após a derrota na Batalha de Ácio.',
       'Dizem que morreu picada por uma cobra.',
-      'Foi a última rainha faraónica do Egito.',
+      'Foi a última rainha do Egito Antigo.',
       'Seu nome significa "glória do pai".',
       'Sua história foi retratada em muitos filmes.',
       'Elizabeth Taylor a interpretou em um filme famoso.',
-      'É Cleópatra ___ (número romano).',
-      'Cleópatra VII',
+      'A lenda diz que tomava banho de leite.',
+      'É a sétima rainha do Egito com o mesmo nome.',
     ],
   },
   {
@@ -222,8 +225,8 @@ export const profileSubjects: ProfileSubject[] = [
       'Seu corpo está no Panteão Nacional.',
       'Colaborou com compositores como Alain Oulman.',
       'Gravou canções como "Estranha Forma de Vida".',
-      'É Amália ___.',
-      'Amália Rodrigues',
+      'Cantou "Uma Casa Portuguesa".',
+      'Amália ___',
     ],
   },
 
@@ -334,7 +337,7 @@ export const profileSubjects: ProfileSubject[] = [
       'Tem uma torre vermelha inspirada na Torre Eiffel.',
       'Um dos seus aeroportos se chama Narita.',
       'Seu nome em japonês é 東京.',
-      'Tóquio, ___',
+      'Troque as sílabas de "Quioto" e você chega lá.',
     ],
   },
   {
@@ -390,7 +393,7 @@ export const profileSubjects: ProfileSubject[] = [
       'Seu nome original é Anfiteatro Flaviano.',
       'Foi inaugurado no ano 80 d.C.',
       'É uma das Sete Maravilhas do Mundo Moderno.',
-      'Coliseu de ___',
+      'Rima com "museu".',
     ],
   },
   {
@@ -417,7 +420,7 @@ export const profileSubjects: ProfileSubject[] = [
       'Sofreu um grande terremoto em 1755.',
       'O Marquês de Pombal reconstruiu a cidade depois do terremoto.',
       'Recebeu a Expo 98.',
-      'Lisboa, ___',
+      'Rima com "garoa".',
     ],
   },
 
@@ -501,7 +504,7 @@ export const profileSubjects: ProfileSubject[] = [
       'O maior de passageiros do mundo é o Airbus A380.',
       'Decola e pousa em aeroportos.',
       'O 14-Bis foi um deles.',
-      'Avião a jato ou ___',
+      'Comissários de bordo trabalham nele.',
     ],
   },
   {
@@ -581,7 +584,7 @@ export const profileSubjects: ProfileSubject[] = [
       'É feito de vidro com revestimento metálico (prata ou alumínio).',
       'Os retrovisores dos carros também são um.',
       'Em algumas salas, você se vê repetido nele.',
-      '"Espelho, espelho meu..."',
+      '"Existe alguém mais bela do que eu?"',
       'Você se olha nele antes de sair de casa.',
     ],
   },
@@ -832,3 +835,17 @@ export const profileSubjects: ProfileSubject[] = [
     ],
   },
 ];
+
+const CATEGORIES: readonly unknown[] = ['person', 'place', 'thing', 'year'] satisfies ProfileCategory[];
+
+export const profileDeck: Deck<ProfileSubject> = {
+  id: 'profile',
+  starter: profileSubjects,
+  min: 10, // the longest match
+  key: (s) => s.id,
+  read(x) {
+    if (!isRecord(x) || !isText(x.id, 80) || !isText(x.answer, 30) || !isTexts(x.clues, 90) || x.clues.length !== 20 || !CATEGORIES.includes(x.category)) return null;
+    if (x.aliases !== undefined && !isTexts(x.aliases, 60)) return null;
+    return { id: x.id, category: x.category as ProfileCategory, answer: x.answer, clues: x.clues, ...(x.aliases ? { aliases: x.aliases } : {}) };
+  },
+};

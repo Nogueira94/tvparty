@@ -36,7 +36,10 @@ export default function LobbyScreen() {
   const game = games.find((g) => g.id === room.currentGameId) ?? null;
   const [rounds, setRounds] = useState(1);
   const [settings, setSettings] = useState<GameSettings>({});
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setError] = useState<string | null>(null);
+  // The game that has just ended by itself says why here
+  const broken = useRoomStore((s) => s.error), forget = useRoomStore((s) => s.setError);
+  const error = refused ?? broken;
   const host = useJoinHost();
 
   useEffect(() => {
@@ -66,10 +69,12 @@ export default function LobbyScreen() {
   }, [here]);
 
   function start() {
+    forget(null);
     getSocket().emit('host:start-game', { rounds, settings }, (res) => setError(res.ok ? null : res.error ?? 'Não deu para começar.'));
   }
 
   function pickGame(gameId: string) {
+    forget(null);
     getSocket().emit('host:select-game', { gameId }, (res) => {
       if (res.ok) setPickerOpen(false); else setError(res.error ?? null);
     });
@@ -83,7 +88,8 @@ export default function LobbyScreen() {
       : fewForTeams ? `${here} jogadores: ${settings.orderUpMode === 'rivals' ? 'com dois bares' : 'em grupo'}, falta${here < 3 ? 'm' : ''} mais ${4 - here}`
       : wrongCount ?? `${here} jogador${here === 1 ? '' : 'es'} no balcão`);
   const minutes = game?.id === 'three-clues' ? cluesMinutes(here, rounds, settings) : game?.id === 'napkin-draw' ? drawingMinutes(here, rounds, settings)
-    : game?.id === 'hot-or-cold' ? thermoMinutes(here, rounds, settings) : game?.id === 'last-call' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'order-up' ? barMinutes(settings) : game?.id === 'powder-keg' ? kegMinutes(rounds, kegTeams, settings) : game?.estimatedMinutes;
+    : game?.id === 'hot-or-cold' ? thermoMinutes(here, rounds, settings) : game?.id === 'last-call' ? lastRoundMinutes(here, rounds, settings) : game?.id === 'order-up' ? barMinutes(settings) : game?.id === 'powder-keg' ? kegMinutes(rounds, kegTeams, settings)
+    : game?.id === 'stop' ? stopMinutes(rounds, settings) : game?.estimatedMinutes;
 
   return (
     <div className="absolute inset-0">
@@ -192,6 +198,9 @@ function lastRoundMinutes(here: number, rounds: number, s: GameSettings): number
 
 const barMinutes = (s: GameSettings): number => (s.orderUpMode === 'rivals' ? 4 : { calm: 6, normal: 5, fire: 3 }[s.orderUpPace ?? 'normal']);
 
+/** The draw, most of the time to write, a look at the answers, now and then an accusation, and the score. */
+const stopMinutes = (rounds: number, s: GameSettings): number => Math.max(1, Math.round((rounds * (4_000 + (s.stopAnswerMs ?? 30_000) * 0.7 + 25_000)) / 60_000));
+
 /** Rounds usually end with some fuse left; then there is the introduction and the score. */
 function kegMinutes(times: number, teams: 'pairs' | 'trios', s: GameSettings): number {
   return Math.max(1, Math.round((times * (teams === 'pairs' ? 2 : 3) * ((s.powderKegFuseMs ?? 180_000) * 0.75 + 25_000)) / 60_000));
@@ -221,6 +230,13 @@ function Options({ game, here, rounds, setRounds, settings, setSettings }: {
       {game.roundOptions && !['three-clues', 'napkin-draw', 'hot-or-cold', 'last-call', 'powder-keg'].includes(game.id) && (
         <Row label={game.id === 'quiz-battle' ? 'Perguntas' : 'Rodadas'}>
           {game.roundOptions.map((n) => <Chip key={n} on={rounds === n} onClick={() => setRounds(n)}>{n}</Chip>)}
+        </Row>
+      )}
+      {game.id === 'stop' && (
+        <Row label="Tempo para responder">
+          {[20, 30, 45, 60].map((s) => (
+            <Chip key={s} on={(settings.stopAnswerMs ?? 30_000) === s * 1000} onClick={() => setSettings({ stopAnswerMs: s * 1000 })}>{s}s</Chip>
+          ))}
         </Row>
       )}
       {game.id === 'quiz-battle' && (

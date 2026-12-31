@@ -1,5 +1,9 @@
+import { isTexts } from '../../content/deck.js';
+import type { Deck } from '../../content/deck.js';
+
 /** Opposites with plenty of room for argument in between: [cold end, hot end]. */
-export const SCALES: readonly (readonly [string, string])[] = [
+export type Scale = readonly [string, string];
+export const SCALES: readonly Scale[] = [
   ['Comida ruim', 'Comida boa'], ['Programa de pobre', 'Programa de rico'], ['Mico leve', 'Mudar de cidade'], ['Desculpa ruim', 'Desculpa perfeita'],
   ['Normal no primeiro encontro', 'Caso de polícia'], ['Superestimado', 'Injustiçado'], ['Inútil', 'Indispensável'], ['Coisa de criança', 'Coisa de adulto'],
   ['Barato', 'Caro'], ['Fácil de fazer', 'Impossível de fazer'], ['Dá sono', 'Dá medo'], ['Cheira mal', 'Cheira bem'],
@@ -26,3 +30,11 @@ export const SCALES: readonly (readonly [string, string])[] = [
   ['Ruim de limpar', 'Fácil de limpar'], ['Quebra fácil', 'Não quebra nunca'], ['Coisa de quem acorda cedo', 'Coisa de quem vira a noite'], ['Ganha pouco', 'Ganha muito'],
   ['Melhor sozinho', 'Melhor com a turma'], ['Pouco brasileiro', 'Brasileiro demais'], ['Carnaval calmo', 'Carnaval inesquecível'], ['Churrasco triste', 'Churrasco lendário'],
 ];
+
+export const scalesDeck: Deck<Scale> = {
+  id: 'hot-or-cold',
+  starter: SCALES,
+  min: 40, // two turns each in a table of twenty
+  key: ([cold, hot]) => `${cold} / ${hot}`,
+  read: (x) => (isTexts(x, 32) && x.length === 2 ? [x[0]!, x[1]!] : null),
+};

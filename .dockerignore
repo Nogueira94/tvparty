@@ -1,0 +1,15 @@
+# Nothing goes in unless it is listed here
+**
+!.npmrc
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps/**
+!packages/**
+**/node_modules
+**/dist
+**/test
+**/.env*
+**/*.local
+**/.DS_Store

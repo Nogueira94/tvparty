@@ -15,7 +15,7 @@ export interface Song {
   drums: string;
 }
 
-export type SongName = 'lobby' | 'quiz' | 'puzzle' | 'mystery' | 'show' | 'night' | 'day' | 'sprint' | 'baiao' | 'fuse';
+export type SongName = 'lobby' | 'quiz' | 'puzzle' | 'mystery' | 'show' | 'night' | 'day' | 'sprint' | 'baiao' | 'fuse' | 'scribble';
 
 export const SONGS: Record<SongName, Song> = {
   // Friendly bar shuffle, C – Am – Dm – G
@@ -122,6 +122,23 @@ export const SONGS: Record<SongName, Song> = {
         '. . . . D5 . . . . . . . D5 . . . | . . . . D5 . . . . . . . F5 . E5 . | . . . . D5 . . . . . . . D5 . . . | . . . . C#5 . . . . . E5 . . . G5 .' },
     ],
     drums: 'k . h . h . h . k . h . h . h h | k . h . h . h . k . h . s . h h',
+  },
+
+  // Pencils on paper, C – Am – F – G: a bouncing bass, chords off the beat and a tune in a hurry
+  scribble: {
+    bpm: 138, swing: 0.12,
+    tracks: [
+      { wave: 'triangle', gain: 0.34, length: 1.3, notes:
+        'C2 . . C3 . . G2 . C2 . . C3 . . B1 . | A1 . . A2 . . E2 . A1 . . A2 . . G1 . | F1 . . F2 . . C2 . F1 . . F2 . . F#1 . | G1 . . G2 . . D2 . G1 . . G2 . A1 B1 .' },
+      { wave: 'square', gain: 0.045, length: 0.7, notes:
+        '. . E4 . . . E4 . . . E4 . . . E4 . | . . E4 . . . E4 . . . E4 . . . E4 . | . . F4 . . . F4 . . . F4 . . . F4 . | . . F4 . . . F4 . . . F4 . . . F4 .' },
+      { wave: 'square', gain: 0.045, length: 0.7, notes:
+        '. . G4 . . . G4 . . . G4 . . . G4 . | . . C5 . . . C5 . . . C5 . . . C5 . | . . C5 . . . C5 . . . C5 . . . C5 . | . . B4 . . . B4 . . . B4 . . . B4 .' },
+      { wave: 'square', gain: 0.06, length: 0.9, notes:
+        'G5 G5 . E5 . C5 . . G5 G5 . A5 . . . . | E5 E5 . C5 . A4 . . E5 E5 . G5 . . . . | A5 A5 . F5 . C5 . . A5 A5 . C6 . A5 . . | B5 . A5 . G5 . F5 . D5 . . . . . . . | ' +
+        '. . . . . . . . E5 . G5 . C6 . . . | . . . . . . . . C5 . E5 . A5 . . . | . . . . . . . . F5 . A5 . C6 . . . | D6 . B5 . G5 . . . B5 . . . . . . .' },
+    ],
+    drums: 'k . h . s . h . k k h . s . h h | k . h . s . h . k k h . s h s .',
   },
 
   // The village asleep: long low notes, an owl now and then. Leaves room for the narrator

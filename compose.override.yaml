@@ -1,0 +1,8 @@
+# At home: on this computer or on a Raspberry Pi, for everybody on the same Wi-Fi
+services:
+  app:
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      # A container cannot see the address of the machine, and the QR code needs it
+      LAN_IP: ${LAN_IP?use "make up", or say the address of this machine in LAN_IP}

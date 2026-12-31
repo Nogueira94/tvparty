@@ -1,3 +1,6 @@
+import { isRecord, isTexts } from '../../content/deck.js';
+import type { Deck } from '../../content/deck.js';
+
 export interface Category { id: string; label: string; words: string[] }
 
 const list = (text: string) => text.split(',').map((w) => w.trim().replace(/\s+/g, ' ')).filter(Boolean);
@@ -58,3 +61,16 @@ export const ALL_WORDS: Word[] = CATEGORIES.flatMap((category) => category.words
   const answers = w.split('|').map((a) => a.trim());
   return { text: answers[0]!, answers, category };
 }));
+
+/** Written as { category: 'animals', answers: ['jacaré', 'crocodilo'] }; the first answer is the one on the phone. */
+export const napkinDeck: Deck<Word> = {
+  id: 'napkin-draw',
+  starter: ALL_WORDS,
+  min: 200,
+  key: (w) => `${w.category.id}: ${w.text}`,
+  read(x) {
+    const category = isRecord(x) && CATEGORIES.find((c) => c.id === x.category);
+    return category && isTexts(x.answers, 24) && x.answers.length ? { text: x.answers[0]!, answers: x.answers, category } : null;
+  },
+  write: (w) => ({ category: w.category.id, answers: w.answers }),
+};

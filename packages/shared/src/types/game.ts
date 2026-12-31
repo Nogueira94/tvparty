@@ -34,6 +34,9 @@ export interface GameInfo {
   playerCounts?: number[]; // only these numbers of players, when it is not a plain range
 }
 
+/** A question, a word or a profile that was played, and how many got it right. Games that have no right answer leave both at 0. */
+export interface PlayedItem { key: string; answers: number; hits: number }
+
 /** A little trophy at the end, besides who won. */
 export interface Award { title: string; detail: string; ids: string[] }
 
@@ -47,7 +50,8 @@ export interface GameDefinition<
   info: GameInfo;
 
   // Create initial game state from the player list and selected round count
-  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>): TState;
+  // `seen`: what this TV has already played, the oldest first, for the games that have content
+  initialize(players: Player[], rounds: number, settings?: Record<string, unknown>, seen?: readonly string[]): TState;
 
   // Handle a player action; returns next state (pure-ish, server validates)
   handleAction(
@@ -95,6 +99,9 @@ export interface GameDefinition<
   // Optional: advance internal sub-phases based on elapsed time (called every `pollMs`, 500 when absent)
   tick?(state: TState): TState;
   pollMs?: number;
+
+  // Optional: what is being played right now. Asked on every change; the last answer for each key is the one that counts
+  getPlayed?(state: TState): PlayedItem[];
 
   // Optional, when the game is over: trophies, and a number to beat for the rest of the night
   getAwards?(state: TState): Award[];

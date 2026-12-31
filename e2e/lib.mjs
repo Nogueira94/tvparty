@@ -159,5 +159,21 @@ export const audit = (page, label) => page.evaluate((label) => {
     const over = Math.min(x.right, y.right) - Math.max(x.left, y.left), down = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (over > 4 && down > 4 && document.elementsFromPoint(Math.max(x.left, y.left) + over / 2, Math.max(x.top, y.top) + down / 2).includes(a)) out.push(`${label}: overlapping "${a.innerText?.slice(0, 20)}" and "${b.innerText?.slice(0, 20)}"`);
   }
+  // With the keyboard open there is little room left: words must not end up over other words or over a button
+  if (!tv && H < 384) {
+    const range = document.createRange(), words = [], s = (e) => getComputedStyle(e).overflowX;
+    for (const e of document.querySelectorAll('h1,h2,p,span,b,button,input')) {
+      const scrolls = (p) => p && (/auto|scroll/.test(getComputedStyle(p).overflowY) || scrolls(p.parentElement));
+      if (!e.offsetParent || e.closest('[aria-hidden=true]') || scrolls(e)) continue;
+      const nodes = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+      if (/BUTTON|INPUT/.test(e.tagName)) words.push([e, e.getBoundingClientRect()]);
+      else for (const n of nodes) { range.selectNodeContents(n); for (const r of range.getClientRects()) { const box = e.getBoundingClientRect(); words.push([e, { left: r.left, top: r.top, bottom: r.bottom, right: s(e) === 'hidden' ? Math.min(r.right, box.right) : r.right }]); } }
+    }
+    for (const [i, [a, x]] of words.entries()) for (const [b, y] of words.slice(i + 1)) {
+      if (a.contains(b) || b.contains(a)) continue;
+      const over = Math.min(x.right, y.right) - Math.max(x.left, y.left), down = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top), name = (e) => (e.innerText || e.placeholder || e.getAttribute('aria-label') || '').slice(0, 24);
+      if (over > 4 && down > 7) out.push(`${label}: "${name(a)}" is over "${name(b)}"`);
+    }
+  }
   return [...new Set(out)];
 }, label);

@@ -6,6 +6,7 @@ import { Pad } from './Pad.tsx';
 import { getSocket } from '../../socket.ts';
 import { Avatar } from '../../shared/components/Avatar.tsx';
 import { BeerTimer } from '../../shared/components/BeerTimer.tsx';
+import { useShort } from '../../hooks/useShort.ts';
 import { Button } from '../../shared/components/Button.tsx';
 import { Icon, Snack } from '../../shared/pixel/art.tsx';
 import { MascotSimple } from '../../shared/mascot/Mascot.tsx';
@@ -112,6 +113,7 @@ function Guess({ timer }: { timer: React.ReactNode }) {
   const { pub, priv } = useNapkinDraw();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const short = useShort();
   const input = useRef<HTMLInputElement>(null);
   const last = priv?.lastGuess ?? null;
   const seen = useRef(last?.n ?? 0);
@@ -132,10 +134,10 @@ function Guess({ timer }: { timer: React.ReactNode }) {
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3 pt-2">
       {timer}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 landscape:gap-1">
-        <h1 className="text-center font-display text-3xl leading-none text-cyan landscape:text-2xl">O que {pub.drawerName} desenhou?</h1>
+        {!short && <h1 className="text-center font-display text-3xl leading-none text-cyan landscape:text-2xl">O que {pub.drawerName} desenhou?</h1>}
         <p className="text-lg">Categoria: <b className="text-beer">{pub.category}</b></p>
-        <div className="px px-foam w-full max-w-md px-2 py-4 landscape:py-1.5"><Mask mask={pub.mask ?? ''} width={16.5} most={2} /></div>
-        <p className="min-h-8 text-center text-lg font-semibold" role="status">
+        <div className={`px px-foam w-full max-w-md px-2 landscape:py-1.5 ${short ? 'py-1.5' : 'py-4'}`}><Mask mask={pub.mask ?? ''} width={16.5} most={2} /></div>
+        <p className={`min-h-8 text-center font-semibold ${short ? 'leading-tight' : 'text-lg'}`} role="status">
           {last && (last.close
             ? <span key={last.n} className="inline-block text-beer" style={{ animation: 'hop 0.4s steps(3) 2' }}>Quase! “{last.text}” passou perto</span>
             : <span key={last.n} className="inline-block text-ember" style={{ animation: 'shake 0.12s steps(2) 3' }}>Não é “{last.text}”</span>)}

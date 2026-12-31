@@ -26,7 +26,7 @@ class Client {
     open.add(this.s);
     this.s.onAny((event, data) => {
       this.log.push({ event, data });
-      if (event === 'room:sync') { this.room = data.room; this.id = data.myPlayerId; this.sync = data; }
+      if (event === 'room:sync') { this.room = data.room; this.id = data.myPlayerId; this.sync = data; this.secret = data.secret ?? this.secret; }
       if (event === 'room:phase-changed') this.room = data.room;
       if (event === 'game:countdown') { this.over = this.results = this.state = this.priv = null; }
       if (event === 'game:state') { this.state = data; this.pub = data.publicState; this.results = null; }
@@ -36,6 +36,7 @@ class Client {
     });
   }
   ask(event, ...args) {
+    if (event === 'room:reconnect') this.secret = args[0].secret; // a browser keeps it too: it does not come again
     return new Promise((res, rej) => this.s.timeout(4000).emit(event, ...args, (e, r) => (e ? rej(new Error(`${this.label}: no reply to ${event}`)) : res(r))));
   }
   act(type, data) { return this.ask('game:action', { type, data }); }
@@ -73,6 +74,8 @@ async function start(t, opts = {}) {
   await t.tv.until('first state', () => t.tv.state);
 }
 const next = async (t) => { const r = await t.tv.ask('host:next'); check(r.ok, `next: ${r.error}`); };
+/** From now on, by the time an action of this phone returns, the TV has heard of it too: each has its own connection. */
+const follow = (t, p) => { const act = p.act.bind(p); p.act = async (...x) => { const answer = await act(...x); await t.tv.act('nothing'); return answer; }; return p; };
 const leaks = (c, key) => c.log.some((l) => l.event === 'game:state' && l.data.publicState[key] != null);
 
 /** Six neighbours who have all seen their roles. */
@@ -172,18 +175,18 @@ const tests = {
     await c.act('answer', { optionIndex: 0 });
     await t.tv.until('results without the absent player', () => t.tv.results, 3000);
     const a2 = new Client('a2');
-    check((await a2.ask('room:reconnect', { code: t.code, playerId: a.id })).ok, 'phone returns');
+    check((await a2.ask('room:reconnect', { code: t.code, playerId: a.id, secret: a.secret })).ok, 'phone returns');
     await a2.until('results for the returning phone', () => a2.results);
     await next(t);
     await a2.until('next question', () => a2.state);
     t.tv.drop();
     await b.until('TV-down notice', () => b.log.some((l) => l.event === 'room:host-status' && !l.data.connected));
     const tv2 = new Client('tv2');
-    check((await tv2.ask('room:reconnect', { code: t.code, playerId: t.tv.id })).ok, 'TV returns');
+    check((await tv2.ask('room:reconnect', { code: t.code, playerId: t.tv.id, secret: t.tv.secret })).ok, 'TV returns');
     await tv2.until('state for the returning TV', () => tv2.state);
     await b.ask('room:leave');
     await tv2.until('leave notice', () => tv2.saw('room:player-left'));
-    check(!(await new Client('b2').ask('room:reconnect', { code: t.code, playerId: b.id })).ok, 'leaving is final');
+    check(!(await new Client('b2').ask('room:reconnect', { code: t.code, playerId: b.id, secret: b.secret })).ok, 'leaving is final');
     await tv2.ask('room:leave');
     await c.until('closed notice', () => c.saw('room:closed'));
     check(!(await new Client('z').ask('room:join', { code: t.code, name: 'Z', avatarId: 'beer' })).ok, 'closed room is gone');
@@ -236,6 +239,32 @@ const tests = {
     check(t.tv.room.players.every((p) => p.score === 0) && t.tv.room.players.some((p) => p.wins > 0) === best > 0, 'scores reset, trophies stay');
     t.tv.state = null;
     await start(t);
+  },
+
+  async 'quiz: the next match brings other questions'() {
+    const t = await table('quiz-battle', 2), asked = [];
+    for (let match = 0; match < 2; match++) {
+      await start(t, { rounds: 5 });
+      for (let q = 0; q < 5; q++) {
+        asked.push(t.tv.pub.question.id);
+        for (const p of t.players) await p.act('answer', { optionIndex: 0 });
+        await t.tv.until('results', () => t.tv.results);
+        await next(t);
+        await t.tv.until('next question or end', () => t.tv.over || t.tv.state && !t.tv.results);
+      }
+      await t.tv.until('game over', () => t.tv.over);
+      check((await t.tv.ask('host:select-game', { gameId: 'quiz-battle' })).ok, 'back to the lobby');
+      t.tv.state = null;
+    }
+    same(new Set(asked).size, 10, 'different questions');
+  },
+
+  async 'a TV that says nonsense about itself still gets a room'() {
+    for (const tvId of [undefined, null, 7, '', 'x', {}, ['a'], 'z'.repeat(5000), "'; --"]) {
+      const tv = new Client('tv');
+      check((await tv.ask('room:create', { hostName: 'TV', hostAvatarId: 'beer', tvId })).ok, `room with ${String(tvId).slice(0, 20)}`);
+      tv.drop();
+    }
   },
 
   async 'quiz: time runs out'() {
@@ -393,7 +422,7 @@ const tests = {
     check(judge !== chair && judge.priv.team === giver.priv.team, 'a mate, not the one in the chair');
     await go('correct', judge);
     const back = new Client('giver again');
-    check((await back.ask('room:reconnect', { code: t.code, playerId: giver.id })).ok, 'giver returns');
+    check((await back.ask('room:reconnect', { code: t.code, playerId: giver.id, secret: giver.secret })).ok, 'giver returns');
     await back.until('the buttons', () => back.pub?.judgeId === giver.id);
     for (let k = 0; k < 3; k++) await go('correct', back);
     await t.tv.until('results', () => t.tv.results, 12000);
@@ -453,9 +482,9 @@ const tests = {
     same(paper(t.tv), [line(1), line(2), line(3)], 'the TV has the drawing');
     for (const p of t.players) check(!p.saw('game:draw'), `${p.label} is not sent the lines`);
     // TV and drawer come back in the middle
-    t.tv.drop(); const tv2 = new Client('tv again'); await tv2.ask('room:reconnect', { code: t.code, playerId: t.tv.id });
+    t.tv.drop(); const tv2 = new Client('tv again'); await tv2.ask('room:reconnect', { code: t.code, playerId: t.tv.id, secret: t.tv.secret });
     await tv2.until('the drawing', () => paper(tv2).length === 3); t.tv = tv2;
-    drawer.drop(); const again = new Client('drawer again'); await again.ask('room:reconnect', { code: t.code, playerId: drawer.id });
+    drawer.drop(); const again = new Client('drawer again'); await again.ask('room:reconnect', { code: t.code, playerId: drawer.id, secret: drawer.secret });
     await again.until('the drawing', () => paper(again).length === 3 && again.priv?.word === word);
     for (const c of [tv2, again]) { const order = c.log.map((l) => l.event); check(order.indexOf('game:draw') < order.indexOf('game:state'), `${c.label}: the drawing comes before the paper`); }
     same((await draw(again, 3, [{ t: 'undo' }])).count, 4, 'and goes on');
@@ -486,7 +515,7 @@ const tests = {
     const gallery = (c) => c.log.find((l) => l.event === 'game:gallery')?.data.items;
     same(gallery(tv2).map((g) => [g.word === word, g.hits, g.strokes.length]), [[true, 3, 2], [false, 3, 1]], 'the drawings of the night');
     for (const p of table4) check(!gallery(p), 'only for the TV');
-    const tv3 = new Client('tv at the end'); await tv3.ask('room:reconnect', { code: t.code, playerId: t.tv.id });
+    const tv3 = new Client('tv at the end'); await tv3.ask('room:reconnect', { code: t.code, playerId: t.tv.id, secret: t.tv.secret });
     await tv3.until('the gallery again', () => gallery(tv3)?.length === 2);
   },
 
@@ -530,7 +559,7 @@ const tests = {
       await giver.act('clue', { text: ' sorvete  de ontem ' }); await t.tv.until('the clue', () => t.tv.pub.clue === 'sorvete de ontem');
       await a.act('guess', { value: point, done: false }); await giver.act('guess', { value: point, done: true });
       if (turn === 1) {
-        const id = a.id; a.drop(); await sleep(150); const back = new Client('a again'); await back.ask('room:reconnect', { code: t.code, playerId: id });
+        const { id, secret } = a; a.drop(); await sleep(150); const back = new Client('a again'); await back.ask('room:reconnect', { code: t.code, playerId: id, secret });
         await back.until('own guess', () => back.priv?.myGuess === point); await back.until('the table', () => back.pub);
         const first = (event) => back.log.findIndex((l) => l.event === event); check(first('game:private') < first('game:state'), 'own guess comes before the screen that shows it'); check(back.pub.target === null && back.priv.target === null, 'still a secret'); t.players[t.players.indexOf(a)] = back; a = back;
       }
@@ -561,6 +590,68 @@ const tests = {
     for (const p of t.players) if (p !== giver) await p.act('guess', { value: side(p.id) === 0 ? target : target > 50 ? 0 : 100, done: true });
     await t.tv.until('results', () => t.tv.results, 12_000); const { teams, teamPoints } = t.tv.results.publicState;
     same([teamPoints, teams.map((x) => x.score)], [[300, 0], [300, 0]], 'the average of each side'); for (const p of t.players) same(t.tv.results.phaseScores[p.id], side(p.id) ? 0 : 300, 'everybody in the team');
+  },
+
+  async 'stop: a whole match, with an accusation'() {
+    const t = await table('stop', 4), settings = { stopAnswerMs: 20_000 }, total = {}; let [a, b, c, d] = t.players.map((p) => follow(t, p));
+    await start(t, { rounds: 6, settings }); same([t.tv.pub.totalRounds, t.tv.pub.present], [6, 4], 'as chosen');
+    const themes = new Set(), letters = new Set(), secrets = [];
+    const writing = async (round) => { await t.tv.until(`round ${round}`, () => t.tv.pub.round === round && t.tv.pub.subPhase === 'writing'); themes.add(t.tv.pub.theme); letters.add(t.tv.pub.letter); return t.tv.pub.letter; };
+    const write = (p, text, done = true) => { if (text) secrets.push({ who: p.id, text, at: t.tv.pub.round }); return p.act('answer', { text, done }); };
+    const all = async (round, texts) => { const L = await writing(round); for (const [i, x] of texts.entries()) await write(t.players[i], x && L + x); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review', 3000); return L; };
+    const mine = (p) => t.tv.pub.cards.find((x) => x.ids.includes(p.id));
+    const close = async (round) => { for (const p of t.players) await p.act('next'); await end(round); };
+    const end = async (round) => { await t.tv.until(`results ${round}`, () => t.tv.results?.publicState.round === round, 6000); for (const p of t.players) total[p.id] = (total[p.id] ?? 0) + t.tv.results.phaseScores[p.id]; await next(t); };
+
+    // 1. The same thing written in another way is worth half; a blank is worth nothing
+    let L = await writing(1); await d.act('answer', { text: `${L === 'Z' ? 'A' : 'Z'}osé`, done: true }); same(t.tv.pub.doneIds, [], 'another letter is refused');
+    await write(a, `${L}osé`); await write(b, `  ${L.toLowerCase()}oze `); await c.act('answer', { text: `${L}ibira`, done: false }); same(t.tv.pub.doneIds, [a.id, b.id], 'still typing');
+    await write(c, `${L}ibirapitanga`); await write(d, ''); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review');
+    same(t.tv.pub.cards.map((x) => [x.ids, x.points]), [[[a.id, b.id], 5], [[c.id], 10]], 'grouped'); same(t.tv.pub.blankIds, [d.id], 'blank'); check(t.tv.pub.ideas.length === 3, 'ideas for who had none');
+    await a.act('next'); same(t.tv.pub.doneIds, [a.id], 'one is happy'); await close(1); same(total, { [a.id]: 5, [b.id]: 5, [c.id]: 10, [d.id]: 0 }, 'points');
+
+    // 2. TROLLOU: one accuses, the table votes one by one
+    await all(2, ['osé', 'ibirapitanga', 'xpto', 'undufado']);
+    await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); await b.act('accuse'); await b.act('pick', { card: mine(b).id }); same([t.tv.pub.trial.byId, t.tv.pub.trial.picked], [a.id, []], 'only one accuses');
+    await a.act('charge'); same(t.tv.pub.subPhase, 'accusing', 'nobody chosen yet');
+    await a.act('pick', { card: mine(b).id }); await a.act('pick', { card: mine(c).id }); await a.act('pick', { card: mine(b).id }); await a.act('pick', { card: mine(d).id }); await a.act('charge');
+    await t.tv.until('the vote', () => t.tv.pub.subPhase === 'voting'); same([t.tv.pub.trial.picked, t.tv.pub.trial.need], [[mine(c).id, mine(d).id], 3], 'half plus one');
+    for (const [p, guilty] of [[a, true], [b, true], [c, false]]) await p.act('vote', { guilty }); await t.tv.until('three votes', () => t.tv.pub.trial.votedIds.length === 3); check(!JSON.stringify(t.tv.pub.trial).includes('guilty') && t.tv.pub.trial.result === null, 'who voted what is a secret');
+    await a.until('own vote', () => a.priv.vote === true); await d.act('vote', { guilty: true }); await t.tv.until('the verdict', () => t.tv.pub.subPhase === 'verdict'); same([t.tv.pub.trial.result, mine(c).guilty, mine(c).points], [{ yes: 3, no: 1 }, true, 0], 'condemned');
+    await t.tv.until('the second one', () => t.tv.pub.subPhase === 'voting' && t.tv.pub.trial.at === 1, 7000); for (const [p, guilty] of [[a, true], [b, true], [c, false], [d, false]]) await p.act('vote', { guilty });
+    await t.tv.until('the verdict', () => t.tv.pub.subPhase === 'verdict'); same([mine(d).guilty, mine(d).points], [false, 10], 'exactly half is not enough');
+    await end(2); same(total, { [a.id]: 15, [b.id]: 15, [c.id]: 10, [d.id]: 10 }, 'the troll scores nothing');
+
+    // 3. A false alarm: the same person cannot do it again, another one can
+    await all(3, ['osé', 'ibirapitanga', 'xpto', 'undufado']); await b.act('next'); await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); await a.act('withdraw');
+    await t.tv.until('the answers again', () => t.tv.pub.subPhase === 'review'); same(t.tv.pub.doneIds, [b.id], 'whoever was ready still is'); await a.until('no more', () => a.priv.canAccuse === false); await a.act('accuse'); same(t.tv.pub.subPhase, 'review', 'once a round');
+    await c.act('accuse'); await t.tv.until('another accuser', () => t.tv.pub.trial?.byId === c.id); await c.act('withdraw'); await t.tv.until('review', () => t.tv.pub.subPhase === 'review'); await close(3);
+
+    // 4. The phone dies while typing, and comes back with everything
+    L = await writing(4); await write(b, `${L}osé`, false); await sleep(100); b.drop(); await t.tv.until('one less', () => t.tv.pub.present === 3 || t.tv.room?.players.find((p) => p.id === b.id)?.isConnected === false);
+    const back = new Client('P2 again'); check((await back.ask('room:reconnect', { code: t.code, playerId: b.id, secret: b.secret })).ok, 'back'); await back.until('what was typed', () => back.priv?.answer === `${L}osé` && back.pub); check(back.pub.cards === null, 'nothing of the others');
+    back.id = b.id; t.players[1] = b = follow(t, back); for (const [i, p] of t.players.entries()) await write(p, L + ['undufado', 'osé', 'xpto', 'ibirapitanga'][i]); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review'); await close(4);
+    for (const round of [5, 6]) { await all(round, ['osé', 'ibirapitanga', '', '']); await close(round); }
+
+    await t.tv.until('over', () => t.tv.over); for (const p of t.tv.over.players) same(p.score, total[p.id], 'the total adds up'); same([themes.size, letters.size], [6, 6], 'no theme and no letter repeats');
+    same(t.tv.over.awards.map((x) => [x.title, x.ids]), [['Fora da Caixa', [a.id, b.id]], ['Troll da Noite', [c.id]], ['Dedo-Duro', [a.id]]], 'awards');
+    // Nobody was told the letter or an answer before time
+    for (const x of [t.tv, ...t.players]) for (const l of x.log) if (l.event === 'game:state' || l.event === 'game:private') {
+      const p = l.data.publicState, early = p && (p.subPhase === 'spin' || p.subPhase === 'writing'); if (p?.subPhase === 'spin') check(p.letter === null, 'the letter came too soon'); if (early) check(p.cards === null && !p.ideas.length && !p.blankIds.length, 'answers came too soon');
+      if (early || l.event === 'game:private') for (const { who, text } of secrets) if (who !== x.id && !secrets.some((s) => s.who === x.id && s.text === text)) check(!JSON.stringify(l.data).includes(`"${text}"`), `${x.label} was told ${text}`);
+    }
+  },
+
+  async 'stop: two people, the clock and an accuser who vanishes'() {
+    const t = await table('stop', 1); check(!(await t.tv.ask('host:start-game', {})).ok, 'one is too few'); t.players.push(await seat(t.code, 'P2', 1)); const [a, b] = t.players.map((p) => follow(t, p));
+    await start(t, { rounds: 6, settings: { stopAnswerMs: 20_000 } }); await t.tv.until('writing', () => t.tv.pub.subPhase === 'writing'); const L = t.tv.pub.letter, began = Date.now(); same(t.tv.pub.totalTimeMs, 20_000, 'as chosen');
+    await a.act('answer', { text: `${L}osé`, done: true }); await b.act('answer', { text: `${L}ibirapitanga`, done: false });
+    await t.tv.until('time is up', () => t.tv.pub.subPhase === 'review', 24_000); check(Date.now() - began > 19_000, 'not before'); same(t.tv.pub.cards.map((x) => x.ids).sort(), [[a.id], [b.id]].sort(), 'what was being typed counts');
+    await a.act('accuse'); await a.act('pick', { card: t.tv.pub.cards.find((x) => x.ids[0] === b.id).id }); await a.act('charge'); await t.tv.until('the vote', () => t.tv.pub.subPhase === 'voting'); same(t.tv.pub.trial.need, 2, 'both have to agree');
+    await a.act('vote', { guilty: true }); await b.act('vote', { guilty: false }); await t.tv.until('results', () => t.tv.results, 8000); same(t.tv.results.phaseScores, { [a.id]: 10, [b.id]: 10 }, 'the word of one is not enough'); await next(t);
+    await t.tv.until('writing', () => t.tv.pub.round === 2 && t.tv.pub.subPhase === 'writing'); for (const [p, x] of [[a, 'osé'], [b, 'ibirapitanga']]) await p.act('answer', { text: t.tv.pub.letter + x, done: true });
+    await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review'); await b.act('next'); await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); a.drop();
+    await t.tv.until('nobody waits for ever', () => t.tv.results?.publicState.round === 2, 12_000); same(t.tv.results.phaseScores, { [a.id]: 10, [b.id]: 10 }, 'nobody was accused');
   },
 
   async 'last-call: last one standing, and the pest'() {
@@ -610,7 +701,7 @@ const tests = {
     for (const c of [t.tv, ...t.players]) for (const l of c.log) if (l.event === 'game:state') for (const o of l.data.publicState.bars[0].orders) check(!('item' in o), 'the order is not public');
     // Phone drops with an order in hand: nobody pays, and it gets its buttons back
     const [gone] = t.players, had = gone.priv.buttons, left = t.tv.pub.bars[0].patience; gone.drop(); await sleep(400); same([t.tv.pub.bars[0].patience, t.tv.pub.bars[0].orders.some((o) => o.holderId === gone.id)], [left, false], 'nobody pays');
-    const back = new Client('back'); await back.ask('room:reconnect', { code: t.code, playerId: gone.id }); await back.until('buttons', () => back.priv?.buttons.length); same(back.priv.buttons, had, 'same buttons'); t.players[0] = back;
+    const back = new Client('back'); await back.ask('room:reconnect', { code: t.code, playerId: gone.id, secret: gone.secret }); await back.until('buttons', () => back.priv?.buttons.length); same(back.priv.buttons, had, 'same buttons'); t.players[0] = back;
     const ruin = async () => { while (!t.tv.results) { for (const p of t.players) { const wanted = t.players.map((x) => x.priv?.order?.item), item = p.priv?.buttons.find((i) => !wanted.includes(i)); if (item !== undefined && !p.priv.frozenMs) await p.act('press', { item }); } await sleep(120); } };
     await ruin(); same([t.tv.results.publicState.closed, t.tv.results.publicState.subPhase], [true, 'end'], 'out of patience'); await next(t); await t.tv.until('over', () => t.tv.over);
     const first = t.tv.over.record; check(first.value >= 60 && first.previous === null, 'first record'); for (const p of t.tv.over.players) same(p.score, first.value, 'together');
@@ -695,7 +786,7 @@ const tests = {
     for (let i = 0; i < 3; i++) await blunder(t, 1); await t.tv.until('boom', () => t.tv.pub.teams[1].state === 'boom'); same(t.tv.pub.subPhase, 'live', 'the other two go on');
     const { readers: [stays, leaves] } = crew(t, 0); leaves.drop(); await t.tv.until('the fuse waits', () => t.tv.pub.teams[0].waiting); const left = t.tv.pub.teams[0].leftMs; same(t.tv.pub.teams[2].waiting, false, 'only theirs');
     await stays.until('the whole manual', () => stays.priv.half === null && stays.priv.pages.length, 12_000); await t.tv.until('it burns again', () => !t.tv.pub.teams[0].waiting); check(left - t.tv.pub.teams[0].leftMs < 1500, 'no time lost'); await defuse(t, 0, 0);
-    const back = new Client('back'); check((await back.ask('room:reconnect', { code: t.code, playerId: leaves.id })).ok, 'returns'); t.players[t.players.indexOf(leaves)] = back; await back.until('half again', () => back.priv?.half?.part === 2 && back.priv.pages.length); await stays.until('half again', () => stays.priv.half?.part === 1);
+    const back = new Client('back'); check((await back.ask('room:reconnect', { code: t.code, playerId: leaves.id, secret: leaves.secret })).ok, 'returns'); t.players[t.players.indexOf(leaves)] = back; await back.until('half again', () => back.priv?.half?.part === 2 && back.priv.pages.length); await stays.until('half again', () => stays.priv.half?.part === 1);
     await defuse(t, 2); await t.tv.until('results', () => t.tv.results, 9000); same([t.tv.pub.winner, t.tv.pub.teams.map((x) => x.gained)], [2, [10, 0, 80]], 'the third team wins');
   },
 

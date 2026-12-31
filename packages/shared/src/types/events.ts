@@ -8,7 +8,7 @@ import type { Award, GameInfo, MobileControllerType, TVViewType } from './game.j
 export interface ClientToServerEvents {
   // Host creates a new room
   'room:create': (
-    payload: { hostName: string; hostAvatarId: AvatarId },
+    payload: { hostName: string; hostAvatarId: AvatarId; tvId?: string },
     callback: (res: RoomCreateResponse) => void
   ) => void;
 
@@ -18,9 +18,9 @@ export interface ClientToServerEvents {
     callback: (res: RoomJoinResponse) => void
   ) => void;
 
-  // Reconnect after disconnect (uses stored playerId)
+  // Back to the same seat. The ids are public, so it takes the secret that came with the seat
   'room:reconnect': (
-    payload: { code: string; playerId: string },
+    payload: { code: string; playerId: string; secret: string },
     callback: (res: RoomReconnectResponse) => void
   ) => void;
 
@@ -137,6 +137,7 @@ export interface GameSettings {
   orderUpPace?: 'calm' | 'normal' | 'fire';
   powderKegTeams?: 'pairs' | 'trios'; // Powder Keg: when absent, trios only with more than 6 people
   powderKegFuseMs?: number;  // 120_000, 180_000 (default) or 240_000
+  stopAnswerMs?: number;     // Stop: 20_000, 30_000 (default), 45_000 or 60_000
   villageDebateMs?: number;   // ms per debate: 60_000, 120_000 (default) or 180_000
 }
 
@@ -173,7 +174,8 @@ export interface RoomSyncPayload {
   room: RoomPublicState;
   myPlayerId: string;
   availableGames: GameInfo[];
-  lanIp: string | null; // so the QR code works when the TV itself opened localhost
+  lanIp: string | null; // only for a TV that opened localhost, so the QR code works
+  secret?: string;      // opens this seat again. Comes once, when the seat is taken, and only to who took it
 }
 
 export interface RoomPhaseChangedPayload {
