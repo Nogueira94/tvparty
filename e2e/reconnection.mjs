@@ -21,6 +21,7 @@ await L.scenario('Reconnection', async () => {
   await late.getByText(/Quem é você|código/).first().waitFor();
   await tv.goto('about:blank'); await a.getByRole('alert').waitFor(); L.ok(true, 'the phone says the TV is gone');
   await tv.goBack(); await a.getByText('A TV perdeu').waitFor({ state: 'detached' });
+  await tv.getByRole('button', { name: 'Terminar jogo' }).waitFor(); // the phone knows before a slow TV has drawn the match
   await tv.keyboard.press('Escape'); await tv.getByRole('dialog').getByRole('button', { name: 'Terminar' }).click();
   await tv.getByRole('button', { name: 'Fechar sala' }).click(); await tv.getByRole('dialog').getByRole('button', { name: 'Fechar sala' }).click();
   await a.getByText('A TV fechou a sala').waitFor(); L.ok(true, 'closing the room tells the phones');
