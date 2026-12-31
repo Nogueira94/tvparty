@@ -49,5 +49,11 @@ export const LINES = {
   kegError: ['Que barulho foi esse?', 'O pavio não gostou.', 'Era esse mesmo?', 'Eu ficaria longe.'],
   boom: ['Meu balcão!', 'Acabei de limpar isso!', 'Lá se foi o teto.'],
   disarmed: ['O bar está salvo!', 'Que mãos firmes!', 'Nem suaram.'],
+  letter: ['Letra {n}! Corre!', 'Valendo com {n}!', '{n}! Não vale olhar para o lado.'],
+  suspicious: ['Tem coisa estranha aí…', 'Isso existe mesmo?', 'Quem vai apertar?'],
+  echoes: ['Que falta de imaginação!', 'Combinaram, é?', 'Um copiou do outro.'],
+  cry: ['{n} farejou trollagem!', 'Silêncio no tribunal do bar!', 'Ih, {n} não engoliu essa.'],
+  guilty: ['Eu sabia! Zero pontos.', 'No meu bar, não!', 'Trollou, dançou!'],
+  absolved: ['A mesa perdoou. Desta vez.', 'Passou raspando!', 'Eu teria condenado.'],
   win: ['Uma salva de palmas para {n}!', '{n} manda no bar hoje!', 'Uma rodada para {n}!'],
 } as const;

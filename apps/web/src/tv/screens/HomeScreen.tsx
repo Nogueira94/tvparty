@@ -16,6 +16,7 @@ import { tvId } from '../../session.ts';
 const MENU: GameInfo[] = [
   { id: 'quiz-battle', name: 'Quiz Battle', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 5 },
   { id: 'profile', name: 'Perfil', minPlayers: 2, maxPlayers: 16, estimatedMinutes: 15 },
+  { id: 'stop', name: 'Stop', minPlayers: 2, maxPlayers: 20, estimatedMinutes: 10 },
   { id: 'code-breaker', name: 'Mega Senha', minPlayers: 1, maxPlayers: 20, estimatedMinutes: 5 },
   { id: 'detective', name: 'Detetive', minPlayers: 3, maxPlayers: 10, estimatedMinutes: 10 },
   { id: 'three-clues', name: '3 Pistas', minPlayers: 4, maxPlayers: 20, estimatedMinutes: 10 },

@@ -12,11 +12,12 @@ import type { LastCallPublicState } from '../types/last-call.ts';
 import type { OrderUpPublicState } from '../types/order-up.ts';
 import type { HotOrColdPublicState } from '../types/hot-or-cold.ts';
 import { REVEAL } from '../games/hot-or-cold/reveal.ts';
+import { ANSWERS_AT } from '../games/stop/look.tsx';
 import type { ThreeCluesPublicState } from '../types/three-clues.ts';
 import { bestTeam, teamAt, TEAMS } from '../theme/teams.ts';
 import type { TeamScores } from '../theme/teams.ts';
 import { MODULE_NAMES } from '@tv-party-games/shared';
-import type { PowderKegPublicState } from '@tv-party-games/shared';
+import type { PowderKegPublicState, StopPublicState } from '@tv-party-games/shared';
 import type { SleepingVillagePublicState } from '../types/sleeping-village.ts';
 import { hourOf, narrate } from '../games/sleeping-village/narration.ts';
 import { cue, LINES, pick } from './caneco.ts';
@@ -43,6 +44,11 @@ function score(s: RoomStore): void {
   }
   // Clues get argued about, and orders get shouted
   if (s.room?.phase === 'playing' && (s.gameState?.gameId === 'hot-or-cold' || s.gameState?.gameId === 'order-up' || s.gameState?.gameId === 'powder-keg')) return playSong(themeFor(s.gameState.gameId).song, 0.55);
+  // Answers get argued about; writing them is a race
+  if (s.gameState?.gameId === 'stop' && s.room?.phase === 'playing') {
+    const { subPhase } = s.gameState.publicState as StopPublicState;
+    return playSong('scribble', subPhase === 'writing' || subPhase === 'spin' ? 0.8 : 0.4);
+  }
   // By day people need to hear each other
   switch (village && hourOf(village)) {
     case 'night': return playSong('night', 0.9);
@@ -250,6 +256,38 @@ function react(s: RoomStore, prev: RoomStore): void {
         if (a.winner !== null) sfx.whistle(); else sfx.lose();
         cue(a.winner === null ? 'sad' : 'woohoo', a.winner === null ? 'Quem vai pagar essa reforma?' : pick(LINES.disarmed), 5000);
       }, 1200);
+      break;
+    }
+    case 'stop': {
+      const a = now.publicState as StopPublicState;
+      const b = fresh ? null : (was.publicState as StopPublicState);
+      if (ended) { sfx.reveal(); break; }
+      const judging = a.trial && a.trial.at !== b?.trial?.at;
+      if (a.subPhase !== b?.subPhase || (a.subPhase === 'voting' && judging)) {
+        if (a.subPhase === 'spin') { sfx.reel(); cue('thinking', 'Que letra vem aí?', 3000); }
+        else if (a.subPhase === 'writing') { sfx.go(); cue('excited', withName(LINES.letter, a.letter ?? ''), 3000); }
+        else if (a.subPhase === 'review') {
+          // Back from an accusation that came to nothing
+          if (b && b.subPhase !== 'writing') { sfx.back(); cue('laughing', 'Era só um susto. Continuem!', 3000); break; }
+          const cards = a.cards ?? [], echo = cards.some((c) => c.ids.length > 1);
+          sfx.stop(); cue('surprise');
+          cards.slice(0, 10).forEach((_, i) => setTimeout(() => sfx.lockIn(i), ANSWERS_AT + i * 90));
+          setTimeout(() => {
+            // Somebody may have cried TROLLOU in the meantime
+            if ((useRoomStore.getState().gameState?.publicState as StopPublicState | undefined)?.subPhase !== 'review') return;
+            cue(cards.length ? 'thinking' : 'sad', pick(!cards.length ? LINES.noneRight : echo ? LINES.echoes : LINES.suspicious));
+          }, ANSWERS_AT + 900);
+        }
+        else if (a.subPhase === 'accusing') { sfx.troll(); cue('surprise', withName(LINES.cry, nameOf(s, a.trial?.byId)), 5000); }
+        else if (a.subPhase === 'voting') { sfx.suspense(); cue('challenging', 'E aí, mesa? Votem!', 4000); }
+        else if (a.subPhase === 'verdict') {
+          const guilty = a.cards?.find((c) => c.id === a.trial?.picked[a.trial.at])?.guilty;
+          sfx.stamp(); setTimeout(guilty ? sfx.lose : sfx.correct, 300);
+          cue(guilty ? 'laughing' : 'thumbs_up', pick(guilty ? LINES.guilty : LINES.absolved), 4000);
+        }
+      } else if (a.subPhase === 'accusing' && a.trial?.picked.length !== b.trial?.picked.length) sfx.clue();
+      else if (a.doneIds.length > b.doneIds.length) sfx.lockIn(a.doneIds.length);
+      else if ((a.trial?.votedIds.length ?? 0) > (b.trial?.votedIds.length ?? 0)) sfx.lockIn(a.trial!.votedIds.length);
       break;
     }
     case 'sleeping-village': {

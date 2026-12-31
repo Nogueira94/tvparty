@@ -223,6 +223,12 @@ export const sfx = {
   fuse: () => { hiss({ gain: 0.3, dur: 0.1, freq: 5000 }); hiss({ gain: 0.14, dur: 1.3, at: 0.08, freq: 6500, to: 8500 }); },
   /** A lamp on the barrel: every colour has its own note. */
   lamp: (i: number) => tone([330, 415, 494, 622][i % 4]!, { wave: 'triangle', gain: 0.28, dur: 0.34 }),
+  /** The letters go round, slower and slower. */
+  reel: () => { for (let i = 0, at = 0, gap = 0.06; at < 3.3; i++, at += gap, gap *= 1.07) tone(i % 2 ? 660 : 550, { wave: 'triangle', gain: 0.16, dur: 0.045, at }); },
+  /** STOP! Brakes, and a hand on the table. */
+  stop: () => { tone(1500, { wave: 'sawtooth', gain: 0.07, dur: 0.34, to: 620 }); tone(1130, { wave: 'sawtooth', gain: 0.06, dur: 0.34, to: 480 }); tone(130, { wave: 'sine', gain: 0.6, dur: 0.24, at: 0.32, to: 45 }); hiss({ gain: 0.4, dur: 0.09, at: 0.32, freq: 1100, type: 'lowpass' }); },
+  /** Caught: a trumpet that laughs at you. */
+  troll: () => { run('A#4 A4 G#4', 0.2, { wave: 'sawtooth', gain: 0.13, dur: 0.18 }); for (let i = 0; i < 5; i++) tone(i % 2 ? 370 : 392, { wave: 'sawtooth', gain: 0.12, dur: 0.13, at: 0.6 + i * 0.11 }); },
   whistle: () => { tone(1900, { gain: 0.09, dur: 0.16, to: 2300 }); tone(2300, { gain: 0.09, dur: 0.4, at: 0.2, to: 1700 }); },
   powerDown: () => { tone(420, { wave: 'sawtooth', gain: 0.13, dur: 0.9, to: 45 }); hiss({ gain: 0.2, dur: 0.06, freq: 3000 }); },
   lose: () => run('G4 F#4 F4 E4', 0.2, { wave: 'sawtooth', gain: 0.1, dur: 0.3 }),
