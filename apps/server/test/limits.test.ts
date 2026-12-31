@@ -25,7 +25,7 @@ test('rooms: empty ones go away in time, and connections find theirs', () => {
 });
 
 test('no option sent by a TV breaks a game or gives it an absurd size', () => {
-  const KEYS = ['quizTimeLimitMs', 'profileGuessMode', 'profileGuessLimit', 'cluesMode', 'cluesWords', 'cluesTurnMs', 'cluesSkips', 'napkinDrawMode', 'napkinDrawTurnMs', 'napkinDrawCategory', 'hotOrColdMode', 'hotOrColdGuessMs', 'lastCallMode', 'lastCallLives', 'orderUpMode', 'orderUpPace', 'powderKegTeams', 'powderKegFuseMs', 'villageDebateMs'];
+  const KEYS = ['quizTimeLimitMs', 'profileGuessMode', 'profileGuessLimit', 'cluesMode', 'cluesWords', 'cluesTurnMs', 'cluesSkips', 'napkinDrawMode', 'napkinDrawTurnMs', 'napkinDrawCategory', 'hotOrColdMode', 'hotOrColdGuessMs', 'stopAnswerMs', 'lastCallMode', 'lastCallLives', 'orderUpMode', 'orderUpPace', 'powderKegTeams', 'powderKegFuseMs', 'villageDebateMs'];
   for (const [id, game] of gameRegistry) { const table = players(Math.max(6, game.info.minPlayers)), normal = JSON.stringify(game.getPublicState(game.initialize(table, game.info.totalRounds, {}))).length;
     for (const value of [1e12, -5, 0.5, null, '', 'x'.repeat(50_000), {}, [], ['group'], true, '__proto__', 'constructor', 'toString']) { const settings = Object.fromEntries(KEYS.map((k) => [k, value])); game.refuse?.(table.length, settings); const s = game.initialize(table, game.info.totalRounds, settings), pub = game.getPublicState(s) as Any; game.tick?.(s);
       assert.ok(JSON.stringify(pub).length < normal + 2000, `${id} repeats what the TV sent`); for (const [k, v] of Object.entries(pub)) if (/Ms$/.test(k) && typeof v === 'number') assert.ok(v >= 0 && v <= 600_000, `${id} ${k} ${v}`); }

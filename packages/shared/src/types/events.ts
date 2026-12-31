@@ -137,6 +137,7 @@ export interface GameSettings {
   orderUpPace?: 'calm' | 'normal' | 'fire';
   powderKegTeams?: 'pairs' | 'trios'; // Powder Keg: when absent, trios only with more than 6 people
   powderKegFuseMs?: number;  // 120_000, 180_000 (default) or 240_000
+  stopAnswerMs?: number;     // Stop: 20_000, 30_000 (default), 45_000 or 60_000
   villageDebateMs?: number;   // ms per debate: 60_000, 120_000 (default) or 180_000
 }
 

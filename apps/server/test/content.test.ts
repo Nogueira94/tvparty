@@ -75,7 +75,7 @@ test('two matches in a row never repeat while there is something new', () => {
     for (let night = 0; night < 2; night++) {
       let s = game.initialize(ids, Math.min(...(game.info.roundOptions ?? [game.info.totalRounds])), {}, room.seen.get(d.id)); const played = new Set<string>();
       const look = () => { for (const p of game.getPlayed!(s)) { assert.ok(p.hits <= p.answers && p.hits >= 0); played.add(p.key); } };
-      look(); if (d.id === 'quiz-battle' || d.id === 'profile') for (let i = 0; i < 4; i++) { s = game.nextPhase(s); look(); }
+      look(); if (['quiz-battle', 'profile', 'stop'].includes(d.id)) for (let i = 0; i < 4; i++) { s = game.nextPhase(s); look(); }
       if (d.id === 'three-clues' || d.id === 'napkin-draw' || d.id === 'hot-or-cold') {
         // The top of the pile is what would be played next
         const { deck } = s as { deck: unknown[] }; for (const x of deck.slice(0, 10)) played.add(d.key(x));
