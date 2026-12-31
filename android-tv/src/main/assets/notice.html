@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Party Games</title>
+<style>
+  /* The same stage as the site: 120 × 67.5rem on any TV. Only old CSS here: this page also speaks to old browsers */
+  @font-face { font-family: 'Jersey 10'; src: url('jersey-10.woff2') format('woff2'); font-display: block; }
+  html { font-size: 0.8333vw; background: #271246; color: #FFF4DC; font-family: sans-serif; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  main { display: none; width: 104rem; align-items: center; justify-content: space-between; }
+  #offline:target, #old:target { display: flex; }
+  .text { width: 58rem; }
+  h1 { margin: 0 0 2rem; font: 400 9rem/0.9 'Jersey 10', sans-serif; color: #FFB51F; text-shadow: 0.05em 0 0 #1C0C33, -0.05em 0 0 #1C0C33, 0 -0.05em 0 #1C0C33, 0 0.06em 0 #E8820C, 0 0.12em 0 #1C0C33; }
+  p { margin: 0 0 3.5rem; font-size: 2.6rem; line-height: 1.45; }
+  a { display: inline-block; padding: 1.2rem 3.4rem 1.4rem; background: #FFB51F; color: #1C0C33; font: 400 4.6rem/1 'Jersey 10', sans-serif; text-decoration: none; outline: none; box-shadow: 0 0 0 0.5rem #1C0C33, 0 1rem 0 0.5rem #A8560A; }
+  a:focus { box-shadow: 0 0 0 0.5rem #FFF4DC, 0 1rem 0 0.5rem #A8560A; }
+  .caneco { width: 36rem; height: 36rem; background: url('caneco.png') 0 0 / 800% 100%; image-rendering: pixelated; animation: think 1s steps(8) infinite; }
+  @keyframes think { to { background-position-x: -288rem; } }
+</style>
+<main id="offline">
+  <div class="text">
+    <h1>Sem sinal no bar</h1>
+    <p>Confira se a TV está na internet. Eu continuo tentando daqui, e o jogo abre sozinho quando o sinal voltar.</p>
+    <a href="tvparty:again">Tentar agora</a>
+  </div>
+  <div class="caneco"></div>
+</main>
+<main id="old">
+  <div class="text">
+    <h1>TV desatualizada</h1>
+    <p>Abra as Configurações da TV, procure atualizações do sistema e instale. Sem isso, o jogo pode aparecer torto.</p>
+    <a href="tvparty:again">Jogar assim mesmo</a>
+  </div>
+  <div class="caneco"></div>
+</main>
+<script>
+  // The remote lands on the button, and has nowhere else to go
+  function land() { var a = document.querySelector(location.hash + ' a'); if (a) a.focus(); }
+  onload = onhashchange = onclick = land;
+  onkeydown = function (e) { if (e.key !== 'Enter') { e.preventDefault(); land(); } };
+</script>
+</html>

@@ -58,7 +58,7 @@ function watch(page, label) {
   page.on('console', (m) => {
     const bad = m.type() === 'error' || (m.type() === 'warning' && !/Router Future|vibrate/.test(m.text()));
     // Reading the drawing and cutting the network are done by the tests, not by the game
-    if (bad && !/willReadFrequently|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(`${label}: ${m.text().slice(0, 240)}`);
+    if (bad && !/willReadFrequently|ERR_INTERNET_DISCONNECTED|ERR_ADDRESS_UNREACHABLE/.test(m.text())) errors.push(`${label}: ${m.text().slice(0, 240)}`);
   });
 }
 
@@ -73,7 +73,13 @@ export async function openPage({ w, h, touch = false, url, label, init }) {
   return page;
 }
 
-export const openTV = (extra = {}) => openPage({ w: 1280, h: 720, url: `${BASE}/`, label: 'TV', ...extra });
+/** With ANDROID_TV=emulator-5554 the TV is the app, inside that device: any match can be played on it. */
+export async function openTV(extra = {}) {
+  if (!process.env.ANDROID_TV) return openPage({ w: 1280, h: 720, url: `${BASE}/`, label: 'TV', ...extra });
+  const page = await (await import('./android.mjs')).openApp();
+  watch(page, 'TV');
+  return page;
+}
 
 export async function createRoom(tv, game) {
   await tv.getByRole('button', { name: 'Jogar' }).click();

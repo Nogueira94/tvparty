@@ -1,0 +1,70 @@
+name: TV app
+
+# Builds the app of the TV, signs it and puts it in the releases of this repository.
+# With the button "Run workflow" and a version, or with a tag like tv-v1.0.0. See docs/android-tv.md
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, higher than the last one. For example 1.0.0
+        required: true
+  push:
+    tags: ['tv-v*']
+
+permissions:
+  contents: read
+
+concurrency: tv-app
+
+jobs:
+  release:
+    runs-on: ubuntu-latest # comes with the Android SDK
+    timeout-minutes: 15
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version and the key
+        env:
+          ASKED: ${{ inputs.version || github.ref_name }}
+          KEYSTORE: ${{ secrets.TV_KEYSTORE }}
+          PASSWORD: ${{ secrets.TV_KEYSTORE_PASSWORD }}
+        run: |
+          version="${ASKED#tv-}"; version="${version#v}"
+          if ! [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then echo "::error::\"$ASKED\" is not a version like 1.0.0"; exit 1; fi
+          if [[ -z "$KEYSTORE" || -z "$PASSWORD" ]]; then echo "::error::The secrets TV_KEYSTORE and TV_KEYSTORE_PASSWORD are missing. See docs/android-tv.md"; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          umask 077
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/tv.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=tv\nkeyPassword=%s\n' "$RUNNER_TEMP/tv.p12" "$PASSWORD" "$PASSWORD" > "$RUNNER_TEMP/signing.properties"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build and sign
+        working-directory: android-tv
+        run: |
+          ./gradlew lint assembleRelease -PappVersion="$VERSION" -PsigningFile="$RUNNER_TEMP/signing.properties"
+          cp build/outputs/apk/release/tv-party-games-release.apk "$RUNNER_TEMP/tv-party-games.apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/tv-party-games.apk"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          The TV of TV Party Games, for Fire TV, Google TV and Android TV. The phones need no app.
+
+          1. On the TV, allow the app you download with (Downloader, for example) to install unknown apps.
+          2. Download `tv-party-games.apk` and open it.
+
+          The app opens the site of the game, so a new version of the game does not need a new app.
+          NOTES
+          gh release create "tv-v$VERSION" "$RUNNER_TEMP/tv-party-games.apk" --target "$GITHUB_SHA" --title "TV app $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Throw the key away
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tv.p12" "$RUNNER_TEMP/signing.properties"
