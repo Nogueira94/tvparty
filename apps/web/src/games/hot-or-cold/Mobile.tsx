@@ -4,6 +4,7 @@ import { useHotOrCold } from './context.tsx';
 import { getSocket } from '../../socket.ts';
 import { useRoomStore, selectMe } from '../../stores/room.store.ts';
 import { useRemaining } from '../../hooks/useRemaining.ts';
+import { useShort } from '../../hooks/useShort.ts';
 import { Avatar } from '../../shared/components/Avatar.tsx';
 import { BeerTimer } from '../../shared/components/BeerTimer.tsx';
 import { Button } from '../../shared/components/Button.tsx';
@@ -80,6 +81,7 @@ function Write({ timer, target }: { timer: ReactNode; target: number }) {
   const { pub, priv } = useHotOrCold();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const short = useShort();
   const numbers = /[\d%]/.test(text);
   const ready = text.trim() !== '' && !numbers;
   const left = useRemaining(pub.timeLeftMs);
@@ -91,13 +93,13 @@ function Write({ timer, target }: { timer: ReactNode; target: number }) {
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3 pt-2">
       {timer}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 landscape:gap-3">
-        <h1 className="text-center font-display text-3xl leading-none text-beer landscape:text-2xl">O que fica bem neste ponto?</h1>
-        <div className="w-full max-w-xl px-1 landscape:max-w-3xl"><Thermo cold={pub.cold} hot={pub.hot} height={3}><Pin value={target} /></Thermo></div>
-        {priv?.canSwap && (
+        {!short && <h1 className="text-center font-display text-3xl leading-none text-beer landscape:text-2xl">O que fica bem neste ponto?</h1>}
+        <div className="w-full max-w-xl px-1 landscape:max-w-3xl"><Thermo cold={pub.cold} hot={pub.hot} height={short ? 1.75 : 3}><Pin value={target} /></Thermo></div>
+        {priv?.canSwap && !short && (
           <button type="button" onClick={() => { sfx.tap(); act('swap'); }} className="px press flex items-center gap-2 px-4 py-2 text-base font-semibold text-lilac"><Icon name="swap" />Trocar termômetro (1 vez)</button>
         )}
       </div>
-      <p className={`min-h-6 text-center text-base ${numbers ? 'font-semibold text-ember' : 'text-lilac landscape:hidden'}`} role="status">{numbers ? 'Sem números: eles entregam o ponto' : 'Só essa dica aparece na TV. O ponto, não.'}</p>
+      {(numbers || !short) && <p className={`min-h-6 text-center text-base ${numbers ? 'font-semibold text-ember' : 'text-lilac landscape:hidden'}`} role="status">{numbers ? 'Sem números: eles entregam o ponto' : 'Só essa dica aparece na TV. O ponto, não.'}</p>}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); send(); }} className="flex items-stretch gap-1">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={40} placeholder="Sua dica" aria-label="Sua dica" autoComplete="off" enterKeyHint="send" className="field m-1 min-w-0 px-4 text-xl" />
         <Button type="submit" size="lg" sound="none" disabled={!ready || sending}>Enviar</Button>
