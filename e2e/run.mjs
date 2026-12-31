@@ -7,7 +7,7 @@ const JOBS = [
   ['three-clues.mjs', 'group'], ['sleeping-village.mjs'], ['order-up.mjs', 'shifts'], ['powder-keg.mjs', 'pairs'], ['powder-keg.mjs', 'trios'], ['hot-or-cold.mjs', 'individual'], ['last-call.mjs', 'match'], ['audio.mjs', 'songs'], ['order-up.mjs', 'together'], ['order-up.mjs', 'rivals'], ['three-clues.mjs', 'individual'], ['napkin-draw.mjs', 'individual'], ['napkin-draw.mjs', 'group'], ['classics.mjs', 'profile'],
   ...['1280x720', '1920x1080'].flatMap((size) => [1, 2, 3, 4].map((k) => ['screens.mjs', 'tv', size, `${k}/4`])), ['classics.mjs', 'detective'], ['remote-control.mjs'], ['last-call.mjs', 'gestures'], ['powder-keg.mjs', 'modules'], ['last-call.mjs', 'group'], ['hot-or-cold.mjs', 'group'], ['audio.mjs', 'effects'],
   ...['320x568', '390x844', '844x390'].flatMap((size) => [1, 2].map((k) => ['screens.mjs', 'phone', size, `${k}/2`])),
-  ['classics.mjs', 'code-breaker'], ['classics.mjs', 'quiz'], ['reconnection.mjs'],
+  ['classics.mjs', 'code-breaker'], ['classics.mjs', 'quiz'], ['reconnection.mjs'], ['doors.mjs'],
 ].filter((j) => j.join(' ').includes(process.argv[2] ?? ''));
 
 // Half of the cores: a browser that is too slow raises false alarms

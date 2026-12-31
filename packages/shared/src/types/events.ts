@@ -18,9 +18,9 @@ export interface ClientToServerEvents {
     callback: (res: RoomJoinResponse) => void
   ) => void;
 
-  // Reconnect after disconnect (uses stored playerId)
+  // Back to the same seat. The ids are public, so it takes the secret that came with the seat
   'room:reconnect': (
-    payload: { code: string; playerId: string },
+    payload: { code: string; playerId: string; secret: string },
     callback: (res: RoomReconnectResponse) => void
   ) => void;
 
@@ -173,7 +173,8 @@ export interface RoomSyncPayload {
   room: RoomPublicState;
   myPlayerId: string;
   availableGames: GameInfo[];
-  lanIp: string | null; // so the QR code works when the TV itself opened localhost
+  lanIp: string | null; // only for a TV that opened localhost, so the QR code works
+  secret?: string;      // opens this seat again. Comes once, when the seat is taken, and only to who took it
 }
 
 export interface RoomPhaseChangedPayload {

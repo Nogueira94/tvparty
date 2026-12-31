@@ -62,6 +62,7 @@ interface ProfileState {
 const CLUE_DURATION_MS = 30_000;
 const ROUND_OVER_DURATION_MS = 4_000;
 const DEFAULT_GUESS_LIMIT = 5;
+const GUESS_MODES: ProfileGuessMode[] = ['unlimited', 'one_per_tip', 'limited'];
 
 function isCorrectGuess(guess: string, answer: string): boolean {
   const g = normalize(guess);
@@ -103,7 +104,7 @@ export const profileDefinition: GameDefinition<
   initialize(players: Player[], rounds: number, settings?: Record<string, unknown>, seen?: readonly string[]): ProfileState {
     const shuffled = deal(profileDeck, seen).slice(0, rounds);
     const playerNames = new Map(players.map((p) => [p.id, p.name]));
-    const guessMode = (settings?.profileGuessMode as ProfileGuessMode | undefined) ?? 'unlimited';
+    const guessMode = GUESS_MODES.find((m) => m === settings?.profileGuessMode) ?? 'unlimited';
     const guessLimit = typeof settings?.profileGuessLimit === 'number'
       ? Math.min(20, Math.max(1, Math.round(settings.profileGuessLimit)))
       : DEFAULT_GUESS_LIMIT;

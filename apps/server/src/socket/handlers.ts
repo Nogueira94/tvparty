@@ -12,11 +12,16 @@ import type { Room } from '../engine/room.js';
 import { GameRunner } from '../engine/game-runner.js';
 import { gameRegistry, gameInfoList } from '../games/registry.js';
 import type { ContentStore } from '../content/store.js';
+import { report } from '../log.js';
+import { addressOf, Bucket } from './limits.js';
+import type { Limits, Visitors } from './limits.js';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 type Sock = Socket<ClientToServerEvents, ServerToClientEvents>;
 
 const MAX_ROOM_PLAYERS = 20;
+const BURST = 2.5;           // seconds of messages that may come at once, after a pause
+const PATIENCE = 200;        // messages thrown away before the door is closed
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** First private IPv4 of this machine, so the QR code never points at localhost. */
@@ -31,32 +36,103 @@ function getLanIp(): string | null {
   return all.find((a) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) ?? all[0] ?? null;
 }
 
+/** The TV that opened "localhost" needs another address for the QR code. Nobody else has to know it. */
+const openedHere = (host: string | undefined) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? '');
+
+/** Whatever a device sent. Nothing in it can be trusted to be there, or to have the right type. */
+type Loose = Record<string, unknown>;
+type Reply = (res: GenericResponse & Record<string, unknown>) => void;
+
+/** What the handlers need from the server. */
+export interface Services {
+  rooms: RoomManager;
+  store: ContentStore;
+  visitors: Visitors;
+  limits: Limits;
+  behindProxy: boolean;
+}
+
 /** Only accept round counts the game actually offers. */
 function resolveRounds(info: GameInfo, wanted: unknown): number {
   return typeof wanted === 'number' && info.roundOptions?.includes(wanted) ? wanted : info.totalRounds;
 }
 
-export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager, store: ContentStore): void {
+export function registerHandlers(io: IO, socket: Sock, { rooms, store, visitors, limits, behindProxy }: Services): void {
+  const address = addressOf(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], behindProxy);
+  const visitor = visitors.get(address);
+  if (visitor.connections >= limits.connectionsPerAddress || io.engine.clientsCount > limits.connections) { socket.disconnect(true); return; }
+  visitor.connections++;
 
-  function sync(room: Room, myPlayerId: string): void {
+  // Too fast: the message is thrown away. Too fast for too long: so is the connection
+  const speed = new Bucket(limits.messagesPerSecond * BURST, limits.messagesPerSecond * 60), patience = new Bucket(PATIENCE, PATIENCE);
+  socket.use((packet, next) => {
+    if (speed.take()) { next(); return; }
+    if (!patience.take()) { socket.disconnect(true); return; }
+    const reply: unknown = packet.at(-1);
+    // Without an answer, the phone that is drawing sends the same piece again a little later
+    if (typeof reply === 'function' && packet[0] !== 'game:draw') (reply as Reply)({ ok: false, error: 'Calma! Uma coisa de cada vez.' });
+  });
+
+  /**
+   * The only way in. The payload may be missing or be anything, the answer may not be wanted, and an error costs
+   * this message and nothing else.
+   */
+  function on(event: keyof ClientToServerEvents, act: (payload: Loose, reply: Reply) => void): void {
+    socket.on(event, ((...args: unknown[]) => {
+      const last = args.at(-1), first = args[0];
+      let waiting = typeof last === 'function';
+      const reply: Reply = (res) => { if (waiting) { waiting = false; (last as Reply)(res); } };
+      try {
+        act(typeof first === 'object' && first !== null ? (first as Loose) : {}, reply);
+      } catch (e) {
+        report(event, e);
+        reply({ ok: false, error: 'Algo deu errado. Tente de novo.', ...(event === 'game:draw' && { count: -1 }) });
+      }
+    }) as never);
+  }
+
+  /** `secret` only goes along when the seat is new. */
+  function sync(room: Room, myPlayerId: string, secret?: string): void {
     socket.emit('room:sync', {
       room: room.toPublicState(),
       myPlayerId,
       availableGames: gameInfoList,
-      lanIp: getLanIp(),
+      lanIp: myPlayerId === room.hostId && openedHere(socket.handshake.headers.host) ? getLanIp() : null,
+      ...(secret !== undefined && { secret }),
     });
   }
 
-  /** Runs `fn` only when this socket is the TV of a room. */
-  function asHost(cb: unknown, fn: (room: Room) => GenericResponse): void {
-    const reply = typeof cb === 'function' ? (cb as (r: GenericResponse) => void) : () => {};
-    const room = roomManager.getBySocketId(socket.id);
-    if (!room) { reply({ ok: false, error: 'Sala não encontrada.' }); return; }
-    if (room.getPlayerIdBySocket(socket.id) !== room.hostId) {
-      reply({ ok: false, error: 'Só a TV pode fazer isso.' });
-      return;
+  /** The room of this connection, and who it is there. */
+  function seat(): { room: Room; id: string } | null {
+    const room = rooms.getBySocketId(socket.id), id = room?.getPlayerIdBySocket(socket.id);
+    return room && id !== undefined ? { room, id } : null;
+  }
+
+  /** Gets up for good. From the TV this closes the room for everyone. */
+  function leave(): void {
+    const at = seat();
+    if (!at) return;
+    const { room, id } = at;
+    if (id === room.hostId) {
+      socket.to(room.code).emit('room:closed');
+      rooms.delete(room.code);
+      io.in(room.code).socketsLeave(room.code);
+    } else {
+      room.removePlayer(id);
+      void socket.leave(room.code);
+      io.to(room.code).emit('room:player-left', { playerId: id });
+      room.gameRunner?.playersChanged();
     }
-    reply(fn(room));
+  }
+
+  /** Only for the TV of a room. */
+  function onHost(event: keyof ClientToServerEvents, act: (room: Room, payload: Loose) => GenericResponse): void {
+    on(event, (payload, reply) => {
+      const at = seat();
+      if (!at) reply({ ok: false, error: 'Sala não encontrada.' });
+      else if (at.id !== at.room.hostId) reply({ ok: false, error: 'Só a TV pode fazer isso.' });
+      else reply({ ...act(at.room, payload) });
+    });
   }
 
   function backToLibrary(room: Room): void {
@@ -66,65 +142,69 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager,
   }
 
   // ── room:create ────────────────────────────────────────────────────────────
-  socket.on('room:create', (payload, cb) => {
-    try {
-      const tvId = typeof payload?.tvId === 'string' && UUID.test(payload.tvId) ? payload.tvId : null;
-      const room = roomManager.create(socket.id, tvId);
-      // Nobody waits for this: at worst something comes back sooner than it should
-      if (tvId) void store.seen(tvId).then((before) => room.recall(before));
-      void socket.join(room.code);
-      cb({ ok: true, code: room.code, playerId: room.hostId, room: room.toPublicState() });
-      sync(room, room.hostId);
-    } catch (err) {
-      cb({ ok: false, error: String(err) });
-    }
+  on('room:create', (payload, reply) => {
+    const full = () => reply({ ok: false, error: 'O bar está lotado. Tente de novo daqui a pouco.' });
+    if (!visitor.newRooms.take()) { full(); return; }
+    leave(); // one connection, one seat: the room of before closes, and makes space for this one
+    const tvId = typeof payload['tvId'] === 'string' && UUID.test(payload['tvId']) ? payload['tvId'] : null;
+    const room = rooms.create(socket.id, tvId, address);
+    if (!room) { full(); return; }
+    // Nobody waits for this: at worst something comes back sooner than it should
+    if (tvId) void store.seen(tvId).then((before) => room.recall(before));
+    void socket.join(room.code);
+    reply({ ok: true, code: room.code, playerId: room.hostId, room: room.toPublicState() });
+    sync(room, room.hostId, room.lock(room.hostId));
   });
 
   // ── room:join ──────────────────────────────────────────────────────────────
   // Joining mid-game is fine: the runner treats newcomers as spectators.
-  socket.on('room:join', (payload, cb) => {
-    const room = roomManager.get(String(payload?.code ?? ''));
-    if (!room) { cb({ ok: false, error: 'Não encontrei essa sala. Confira o código na TV.' }); return; }
-
-    const name = String(payload.name ?? '').trim();
-    if (!name) { cb({ ok: false, error: 'Digite seu nome.' }); return; }
-    if (!AVATARS.some((a) => a.id === payload.avatarId)) { cb({ ok: false, error: 'Escolha um personagem.' }); return; }
-    if (room.players.size >= MAX_ROOM_PLAYERS) { cb({ ok: false, error: 'O balcão está cheio (20 jogadores).' }); return; }
+  on('room:join', (payload, reply) => {
+    // Before looking: a program that tries every code must not learn which ones exist
+    if (visitor.wrongCodes.rest < 1) { reply({ ok: false, error: 'Muitos códigos errados. Espere um minuto e tente de novo.' }); return; }
+    const room = rooms.get(String(payload['code'] ?? ''));
+    if (!room) { visitor.wrongCodes.take(); reply({ ok: false, error: 'Não encontrei essa sala. Confira o código na TV.' }); return; }
 
     // A double tap on "Entrar" must not create the same person twice
     const already = room.getPlayerIdBySocket(socket.id);
-    if (already) { cb({ ok: true, playerId: already, room: room.toPublicState() }); return; }
+    if (already) { reply({ ok: true, playerId: already, room: room.toPublicState() }); return; }
 
-    const player = room.addPlayer(name, payload.avatarId, socket.id);
+    const name = String(payload['name'] ?? '').trim(), avatar = AVATARS.find((a) => a.id === payload['avatarId']);
+    if (!name) { reply({ ok: false, error: 'Digite seu nome.' }); return; }
+    if (!avatar) { reply({ ok: false, error: 'Escolha um personagem.' }); return; }
+    if (room.players.size >= MAX_ROOM_PLAYERS) { reply({ ok: false, error: 'O balcão está cheio (20 jogadores).' }); return; }
+
+    leave();
+    const player = room.addPlayer(name, avatar.id, socket.id);
     void socket.join(room.code);
 
-    cb({ ok: true, playerId: player.id, room: room.toPublicState() });
+    reply({ ok: true, playerId: player.id, room: room.toPublicState() });
     socket.to(room.code).emit('room:player-joined', { player });
-    sync(room, player.id);
+    sync(room, player.id, room.lock(player.id));
     room.gameRunner?.syncTo(socket.id, player.id);
   });
 
   // ── room:reconnect ─────────────────────────────────────────────────────────
-  socket.on('room:reconnect', (payload, cb) => {
-    const room = roomManager.get(String(payload?.code ?? ''));
-    if (!room) { cb({ ok: false, error: 'Esta sala já fechou.' }); return; }
+  // Only with the secret of the seat. Every refusal says the same, so it does not tell which rooms exist
+  on('room:reconnect', (payload, reply) => {
+    const room = rooms.get(String(payload['code'] ?? '')), id = payload['playerId'];
+    if (!room?.opens(id, payload['secret'])) { reply({ ok: false, error: 'Esta sala já fechou.' }); return; }
 
-    if (payload.playerId === room.hostId) {
+    const now = seat();
+    if (now && (now.room !== room || now.id !== id)) leave();
+    void socket.join(room.code);
+
+    if (id === room.hostId) {
       room.reconnectHostSocket(socket.id);
-      void socket.join(room.code);
-      cb({ ok: true, room: room.toPublicState() });
-      sync(room, room.hostId);
+      reply({ ok: true, room: room.toPublicState() });
+      sync(room, id);
       socket.to(room.code).emit('room:host-status', { connected: true });
-      room.gameRunner?.sendOwn(socket.id, room.hostId);
-      room.gameRunner?.syncTo(socket.id, room.hostId);
+      room.gameRunner?.sendOwn(socket.id, id);
+      room.gameRunner?.syncTo(socket.id, id);
       return;
     }
 
-    const player = room.reconnectPlayer(payload.playerId, socket.id);
-    if (!player) { cb({ ok: false, error: 'Você não está mais nesta sala.' }); return; }
-
-    void socket.join(room.code);
-    cb({ ok: true, room: room.toPublicState() });
+    const player = room.reconnectPlayer(id, socket.id)!; // a seat with a lock always has somebody
+    reply({ ok: true, room: room.toPublicState() });
     socket.to(room.code).emit('room:player-reconnected', { player });
     sync(room, player.id);
     room.gameRunner?.sendOwn(socket.id, player.id);
@@ -133,25 +213,14 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager,
   });
 
   // ── room:leave ─────────────────────────────────────────────────────────────
-  socket.on('room:leave', (cb) => {
-    const room = roomManager.getBySocketId(socket.id);
-    const id = room?.getPlayerIdBySocket(socket.id);
-    if (room && id === room.hostId) {
-      socket.to(room.code).emit('room:closed');
-      roomManager.delete(room.code);
-      io.in(room.code).socketsLeave(room.code);
-    } else if (room && id) {
-      room.removePlayer(id);
-      void socket.leave(room.code);
-      io.to(room.code).emit('room:player-left', { playerId: id });
-      room.gameRunner?.playersChanged();
-    }
-    cb({ ok: true });
+  on('room:leave', (_payload, reply) => {
+    leave();
+    reply({ ok: true });
   });
 
   // ── host:select-game ───────────────────────────────────────────────────────
-  socket.on('host:select-game', (payload, cb) => asHost(cb, (room) => {
-    const game = gameRegistry.get(payload?.gameId);
+  onHost('host:select-game', (room, payload) => {
+    const game = gameRegistry.get(String(payload['gameId']));
     if (!game) return { ok: false, error: 'Jogo não encontrado.' };
     if (['countdown', 'playing', 'phase_results'].includes(room.phase)) {
       return { ok: false, error: 'Termine primeiro o jogo atual.' };
@@ -160,10 +229,10 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager,
     room.currentGameName = game.info.name;
     backToLibrary(room);
     return { ok: true };
-  }));
+  });
 
   // ── host:start-game ────────────────────────────────────────────────────────
-  socket.on('host:start-game', (payload, cb) => asHost(cb ?? payload, (room) => {
+  onHost('host:start-game', (room, payload) => {
     if (room.phase !== 'library') {
       return { ok: false, error: room.currentGameId ? 'O jogo já começou.' : 'Escolha um jogo primeiro.' };
     }
@@ -177,63 +246,63 @@ export function registerHandlers(io: IO, socket: Sock, roomManager: RoomManager,
     }
     if (count > maxPlayers) return { ok: false, error: `Este jogo é para no máximo ${maxPlayers} jogadores.` };
     if (evenPlayers && count % 2) return { ok: false, error: 'Este jogo é em duplas: precisa de um número par de jogadores.' };
-    const settings = (payload?.settings ?? {}) as Record<string, unknown>;
+    const wanted = payload['settings'], settings = typeof wanted === 'object' && wanted !== null ? (wanted as Loose) : {};
     const refused = game.refuse?.(count, settings);
     if (refused) return { ok: false, error: refused };
 
     room.stopGame();
     const runner = new GameRunner(game, room, io, settings, store);
-    room.startGame(game, runner, resolveRounds(game.info, payload?.rounds));
+    room.startGame(game, runner, resolveRounds(game.info, payload['rounds']));
     room.setPhase('countdown');
     io.to(room.code).emit('room:phase-changed', { phase: 'countdown', room: room.toPublicState() });
     runner.start();
     return { ok: true };
-  }));
+  });
 
   // ── host:cancel-game ───────────────────────────────────────────────────────
   // The game stays selected, so the lobby is one press away from a restart.
-  socket.on('host:cancel-game', (cb) => asHost(cb, (room) => {
+  onHost('host:cancel-game', (room) => {
     backToLibrary(room);
     return { ok: true };
-  }));
+  });
 
   // ── host:next ──────────────────────────────────────────────────────────────
-  socket.on('host:next', (cb) => asHost(cb, (room) => {
+  onHost('host:next', (room) => {
     if (!room.gameRunner) return { ok: false, error: 'Nenhum jogo em andamento.' };
     return room.gameRunner.advance() ? { ok: true } : { ok: false, error: 'A rodada ainda não acabou.' };
-  }));
+  });
 
   // ── game:action ────────────────────────────────────────────────────────────
-  socket.on('game:action', (payload, cb) => {
-    const reply = typeof cb === 'function' ? cb : () => {};
-    const room = roomManager.getBySocketId(socket.id);
-    const playerId = room?.getPlayerIdBySocket(socket.id);
-    if (!room?.gameRunner || !playerId) { reply({ ok: false, error: 'Nenhum jogo em andamento.' }); return; }
-    const taken = room.gameRunner.handleAction(playerId, String(payload?.type), payload?.data);
+  on('game:action', (payload, reply) => {
+    const at = seat();
+    if (!at?.room.gameRunner) { reply({ ok: false, error: 'Nenhum jogo em andamento.' }); return; }
+    const taken = at.room.gameRunner.handleAction(at.id, String(payload['type']), payload['data']);
     reply(taken ? { ok: true } : { ok: false, error: 'Não deu tempo.' });
   });
 
   // ── game:draw ──────────────────────────────────────────────────────────────
-  socket.on('game:draw', (payload, cb) => {
-    const reply = typeof cb === 'function' ? cb : () => {};
-    const room = roomManager.getBySocketId(socket.id);
-    const playerId = room?.getPlayerIdBySocket(socket.id);
-    reply((playerId && room?.gameRunner?.handleDraw(playerId, payload)) || { ok: false, count: -1 });
+  on('game:draw', (payload, reply) => {
+    const at = seat();
+    reply({ ...(at?.room.gameRunner?.handleDraw(at.id, payload) ?? { ok: false, count: -1 }) });
   });
 
   // ── disconnect ─────────────────────────────────────────────────────────────
   socket.on('disconnect', () => {
-    const room = roomManager.getBySocketId(socket.id);
-    if (!room) return;
-
-    if (room.getPlayerIdBySocket(socket.id) === room.hostId) {
-      room.hostConnected = false;
-      socket.to(room.code).emit('room:host-status', { connected: false });
-      return;
+    visitor.connections--;
+    try {
+      const at = seat();
+      if (!at) return;
+      const { room, id } = at;
+      if (id === room.hostId) {
+        room.disconnectHost();
+        socket.to(room.code).emit('room:host-status', { connected: false });
+        return;
+      }
+      if (!room.disconnectPlayer(socket.id)) return;
+      socket.to(room.code).emit('room:player-disconnected', { playerId: id });
+      room.gameRunner?.playersChanged();
+    } catch (e) {
+      report('disconnect', e);
     }
-    const player = room.disconnectPlayer(socket.id);
-    if (!player) return;
-    socket.to(room.code).emit('room:player-disconnected', { playerId: player.id });
-    room.gameRunner?.playersChanged();
   });
 }

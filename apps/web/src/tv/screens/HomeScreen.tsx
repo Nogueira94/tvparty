@@ -49,7 +49,7 @@ export default function HomeScreen({ step, setStep }: { step: 'title' | 'menu'; 
     socket.timeout(6000).emit('room:create', { hostName: 'TV', hostAvatarId: 'beer', tvId: tvId() }, (err, res) => {
       if (err || !res.ok) {
         setBusy(false);
-        setError('Não consegui abrir a sala. Tente de novo.');
+        setError(res?.error ?? 'Não consegui abrir a sala. Tente de novo.');
         return;
       }
       socket.emit('host:select-game', { gameId }, () => {});

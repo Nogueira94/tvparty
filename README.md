@@ -76,12 +76,14 @@ It needs Edge, Chrome or Playwright's Chromium installed (`BROWSER_CHANNEL` pick
 
 ```bash
 pnpm typecheck
-pnpm test:unit        # rules of the seven newest games, with hundreds of random matches, and the content
+pnpm test:unit        # rules of the games, with hundreds of random matches, the content, and attacks on the server
 pnpm test             # protocol; needs a running server (SERVER_URL changes the address)
 BASE_URL=http://localhost:5173 pnpm test:e2e   # browser; needs pnpm dev running
 ```
 
 During `pnpm check` the content comes from a store that fails on purpose (`scripts/flaky-store.mjs`). It is slow, refuses matches and changes the questions in the middle of a round, and every test has to pass anyway.
+
+An error no longer stops the server, so `pnpm check` also reads what the server wrote and fails if there was one.
 
 Screenshots are saved in `e2e/screenshots`. `CPU_SLOWDOWN=4 pnpm test:e2e` plays as if on a machine four times slower, which helps to find tests that only pass on fast computers.
 
@@ -110,11 +112,11 @@ make up-public                     # behind the proxy the server already has
 make up-public DOMAIN=example.com  # with a proxy (Caddy) and HTTPS included
 ```
 
-- Without `DOMAIN`, the game only answers on `127.0.0.1:8080`. Point your proxy there and allow WebSocket on `/socket.io`.
+- Without `DOMAIN`, the game only answers on `127.0.0.1:8080`. Point your proxy there, allow WebSocket on `/socket.io` and send the address of the visitor (see [Security](#security)).
 - With `DOMAIN`, the address must already point to the server, and ports 80 and 443 must be free. Caddy gets the certificate by itself.
 - **Update:** `git pull`, then the same command again. Rooms live in memory, so an update ends the matches that are being played.
 
-### How it is protected
+### How the container is protected
 
 The game runs without administrator rights, on a read-only disk, with limits of memory and processes. The files are `Dockerfile`, `compose.yaml` (what is the same everywhere), `compose.override.yaml` (at home), `compose.public.yaml` (on a server) and `Caddyfile`.
 
@@ -128,7 +130,36 @@ pnpm build
 PORT=8080 pnpm start  # site and server on the same port (3001 by default)
 ```
 
-Use a single process: rooms live in memory, so restarting the server ends the matches. Behind a proxy, allow WebSocket on `/socket.io`. `GET /health` answers when the server is up.
+Use a single process: rooms live in memory, so restarting the server ends the matches. Behind a proxy, allow WebSocket on `/socket.io` and set `TRUST_PROXY=1` (see [Security](#security)). `GET /health` answers when the server is up.
+
+## Security
+
+There are no accounts and no passwords, and the only thing people type about themselves is a name. What has to be protected is the match, and the server.
+
+- **Each seat has a secret.** The TV and every phone get a random key when they sit down, and need it to come back after losing the signal. The server only keeps a fingerprint of the key (a hash). Knowing the code of the room, or the number of a player, is not enough to take their place.
+- **An error stays where it happened.** A broken message is thrown away. If a game breaks, that match ends, the TV says so and goes back to the menu. The other rooms do not notice.
+- **There are limits**, far above what a party does:
+
+| What | Limit | To change it |
+| --- | --- | --- |
+| Rooms open on the server | 200 | `MAX_ROOMS` |
+| Rooms from one address | 50 | `MAX_ROOMS_PER_ADDRESS` |
+| Connections, in all and from one address | 4,500 and 500 | |
+| Wrong room codes from one address | 30 at once, then 10 per minute | |
+| Messages from one device | 40 per second, with some slack | |
+| Size of a message | 100 KB | |
+
+"Address" is the IP address, the number of an internet connection. Everybody in the same house, or in the same bar, has the same one.
+
+**Behind a proxy** (the program that receives the visitors and passes them on), every connection seems to come from the proxy. Set `TRUST_PROXY=1`, and the game reads the real address from the end of the `X-Forwarded-For` header. `make up-public` does this for you, and Caddy sends the header by itself. In nginx, add this line next to `proxy_pass`:
+
+```nginx
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+Never set `TRUST_PROXY` without a proxy: anybody could then pretend to be somebody else.
+
+A room where nobody is closes by itself after 4 hours, or after 30 minutes if nobody ever joined.
 
 ## Questions and words from outside
 

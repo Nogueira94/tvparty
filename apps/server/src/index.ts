@@ -1,21 +1,26 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
-import { createServer } from 'http';
 import { fileURLToPath } from 'node:url';
-import { Server } from 'socket.io';
 import cors from 'cors';
-import type { ClientToServerEvents, ServerToClientEvents } from '@tv-party-games/shared';
-import { RoomManager } from './engine/room-manager.js';
-import { registerHandlers } from './socket/handlers.js';
 import { decks } from './content/decks.js';
 import { ContentStore } from './content/store.js';
+import { report } from './log.js';
+import { createGameServer } from './server.js';
+import { LIMITS } from './socket/limits.js';
 
 const PORT = process.env['PORT'] ?? 3001;
 const CLIENT_ORIGIN = process.env['CLIENT_ORIGIN'] ?? 'http://localhost:5173';
 
+/** A whole number above zero, or what was there before. */
+const count = (name: string, otherwise: number) => {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : otherwise;
+};
+
 const app = express();
+app.disable('x-powered-by');
+app.use((_req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(cors({ origin: CLIENT_ORIGIN }));
-app.use(express.json());
 
 // Health check
 app.get('/health', (_req, res) => {
@@ -31,42 +36,32 @@ if (process.env['NODE_ENV'] === 'production' && existsSync(site)) {
   app.get(/^\/(tv|join(\/[^/]*)?)?\/?$/, (_req, res) => res.sendFile('index.html', { root: site }));
 }
 
-const httpServer = createServer(app);
-
-const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
-  cors: {
-    origin: CLIENT_ORIGIN,
-    methods: ['GET', 'POST'],
-  },
-  // A phone that loses Wi-Fi says nothing: notice it within 12 s, not the default 45 s
-  pingInterval: 4_000,
-  pingTimeout: 8_000,
-  connectionStateRecovery: {
-    maxDisconnectionDuration: 2 * 60 * 1000, // 2 min
-    skipMiddlewares: true,
-  },
-});
-
-const roomManager = new RoomManager();
-
 // Without CONTENT_STORE there is only the starter set. Either way the server does not wait
 const store = new ContentStore({ decks, module: process.env['CONTENT_STORE'], cache: process.env['CONTENT_CACHE'] });
 void store.start();
 
-io.on('connection', (socket) => {
-  console.log(`[socket] connected: ${socket.id}`);
-  registerHandlers(io, socket, roomManager, store);
+const server = createGameServer({
+  store,
+  site: app,
+  origin: CLIENT_ORIGIN,
+  behindProxy: process.env['TRUST_PROXY'] === '1',
+  limits: { rooms: count('MAX_ROOMS', LIMITS.rooms), roomsPerAddress: count('MAX_ROOMS_PER_ADDRESS', LIMITS.roomsPerAddress) },
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`\n🎮 TV Party Games — Server running on http://localhost:${PORT}\n`);
-});
+server.listen(PORT).then(
+  (port) => {
+    console.log(`\n🎮 TV Party Games — Server running on http://localhost:${port}\n`);
+    // The last net. Every known door has its own (handlers, clock of the games, store): what still gets here comes
+    // from somewhere unexpected, and ending every match of every room would not make it better
+    process.on('uncaughtException', (e) => report('nobody caught this', e));
+    process.on('unhandledRejection', (e) => report('nobody caught this', e));
+  },
+  (e: Error) => { console.error(`Could not start: ${e.message}`); process.exit(1); },
+);
 
 // Graceful shutdown
 process.on('SIGTERM', () => {
-  roomManager.destroy();
-  // Closes every socket and the HTTP server, and writes down the matches that were cut short.
-  // Neither open connections nor a slow database may hold us back
-  void Promise.all([Promise.race([io.close(), new Promise((r) => setTimeout(r, 1000))]), store.close()]).then(() => process.exit(0));
+  // The matches that were cut short are written down. Neither open connections nor a slow database may hold us back
+  void Promise.all([server.close(), store.close()]).then(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000);
 });

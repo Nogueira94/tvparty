@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
 import { AVATARS } from '@tv-party-games/shared';
 import type { AvatarId } from '@tv-party-games/shared';
 import { getSocket } from '../../socket.ts';
@@ -14,7 +13,7 @@ import { sfx } from '../../audio/sound.ts';
 const remembered = () => { try { return localStorage.getItem('tvpg:name') ?? ''; } catch { return ''; } };
 
 export default function JoinScreen() {
-  const urlCode = useParams<{ code?: string }>().code?.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) ?? '';
+  const urlCode = /^\/join\/([^/]*)/.exec(window.location.pathname)?.[1]?.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) ?? '';
   const [name, setName] = useState(remembered);
   // Start on a random face so a full table doesn't end up as twelve wizards
   const [avatarId, setAvatarId] = useState<AvatarId>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]!.id);

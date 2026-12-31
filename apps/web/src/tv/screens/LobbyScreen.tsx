@@ -36,7 +36,10 @@ export default function LobbyScreen() {
   const game = games.find((g) => g.id === room.currentGameId) ?? null;
   const [rounds, setRounds] = useState(1);
   const [settings, setSettings] = useState<GameSettings>({});
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setError] = useState<string | null>(null);
+  // The game that has just ended by itself says why here
+  const broken = useRoomStore((s) => s.error), forget = useRoomStore((s) => s.setError);
+  const error = refused ?? broken;
   const host = useJoinHost();
 
   useEffect(() => {
@@ -66,10 +69,12 @@ export default function LobbyScreen() {
   }, [here]);
 
   function start() {
+    forget(null);
     getSocket().emit('host:start-game', { rounds, settings }, (res) => setError(res.ok ? null : res.error ?? 'Não deu para começar.'));
   }
 
   function pickGame(gameId: string) {
+    forget(null);
     getSocket().emit('host:select-game', { gameId }, (res) => {
       if (res.ok) setPickerOpen(false); else setError(res.error ?? null);
     });

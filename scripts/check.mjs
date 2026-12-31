@@ -63,7 +63,7 @@ async function main() {
 
   const [port, webPort] = [await freePort(), await freePort()];
   const BASE_URL = `http://localhost:${port}`, DEV_URL = `http://localhost:${webPort}`;
-  await serve('production server', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production', CONTENT_STORE: join(ROOT, 'scripts/flaky-store.mjs'), CONTENT_CACHE: join(cache, 'content.json'), FLAKY_LOG: join(cache, 'matches') } });
+  await serve('production server', `${BASE_URL}/health`, process.execPath, ['dist/index.js'], { cwd: join(ROOT, 'apps/server'), env: { PORT: String(port), NODE_ENV: 'production', MAX_ROOMS_PER_ADDRESS: '300', CONTENT_STORE: join(ROOT, 'scripts/flaky-store.mjs'), CONTENT_CACHE: join(cache, 'content.json'), FLAKY_LOG: join(cache, 'matches') } });
   await serve('Vite', DEV_URL, process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(webPort), '--strictPort'], { cwd: join(ROOT, 'apps/web'), env: { SERVER_URL: BASE_URL, VITE_CACHE_DIR: cache } });
 
   // The first Vite page is slow: loads it alone, before all the scenarios arrive at once
@@ -80,7 +80,10 @@ async function main() {
   ]);
   const crashed = servers.filter((p) => p.exitCode !== null);
   for (const p of crashed) console.log(`✖ a server crashed during the tests:\n${p.text}`);
-  return played && !wrong.length && !crashed.length && await matchesSaved();
+  // An error no longer brings the server down, so it has to be looked for
+  const errors = servers[0].text.split('\n').filter((line) => line.includes('[error]'));
+  if (errors.length) console.log(`✖ errors in the server during the tests:\n    ${errors.slice(0, 20).join('\n    ')}`);
+  return played && !wrong.length && !crashed.length && !errors.length && await matchesSaved();
 }
 
 /** The content store of these tests fails on purpose (flaky-store.mjs). The matches must have reached it anyway. */

@@ -1,21 +1,16 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
 import { useSocketSetup } from './hooks/useSocketSetup.ts';
+import { isPhone } from './session.ts';
 import TVApp from './tv/TVApp.tsx';
 import MobileApp from './mobile/MobileApp.tsx';
 
+// The address says who this is, and it never changes while the page is open: /join and /join/CODE are phones, / and
+// /tv are the TV. An address that does not exist becomes the first one.
+const goTo = (path: string) => window.history.replaceState(null, '', path);
+if (!/^\/(tv|join(\/[^/]*)?)?\/?$/.test(window.location.pathname)) goTo('/');
 /** Someone who types the TV's address on a phone wants to join, not to be the TV. */
-const onPhone = window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches;
+if (window.location.pathname === '/' && window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches) goTo('/join');
 
 export default function App() {
   useSocketSetup();
-
-  return (
-    <Routes>
-      <Route path="/" element={onPhone ? <Navigate to="/join" replace /> : <TVApp />} />
-      <Route path="/tv" element={<TVApp />} />
-      <Route path="/join" element={<MobileApp />} />
-      <Route path="/join/:code" element={<MobileApp />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+  return isPhone() ? <MobileApp /> : <TVApp />;
 }

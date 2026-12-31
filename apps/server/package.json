@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.js --external:express --external:cors --external:socket.io --external:uuid",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.js --external:express --external:cors --external:socket.io",
     "start": "NODE_ENV=production node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts"
@@ -14,14 +14,13 @@
     "@tv-party-games/shared": "workspace:*",
     "cors": "^2.8.5",
     "express": "^4.19.2",
-    "socket.io": "^4.7.5",
-    "uuid": "^10.0.0"
+    "socket.io": "^4.7.5"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
-    "@types/uuid": "^10.0.0",
     "esbuild": "0.28.2",
+    "socket.io-client": "4.8.4",
     "tsx": "^4.16.0",
     "typescript": "^5.5.0"
   }

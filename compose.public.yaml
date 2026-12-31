@@ -5,6 +5,11 @@ services:
       - "127.0.0.1:${PORT:-8080}:8080"
     environment:
       LAN_IP: ""
+      # The limits by address need the address of the visitor, and only the proxy knows it
+      TRUST_PROXY: "1"
+      # Empty: the usual limits
+      MAX_ROOMS: ${MAX_ROOMS:-}
+      MAX_ROOMS_PER_ADDRESS: ${MAX_ROOMS_PER_ADDRESS:-}
 
   # Only with DOMAIN: gets the certificate by itself and compresses the site
   caddy:

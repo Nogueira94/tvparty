@@ -60,6 +60,15 @@ const openRoom = (url) => new Promise((res, rej) => {
   s.emit('room:create', { hostName: 'TV', hostAvatarId: 'beer' }, () => {});
 });
 
+/** Tries wrong codes, each time saying it is somebody else. Returns how many the server looked up. */
+async function guess(url, times) {
+  const tries = Array.from({ length: times }, (_, i) => new Promise((res, rej) => {
+    const s = io(url, { transports: ['websocket'], rejectUnauthorized: false, reconnection: false, forceNew: true, extraHeaders: { 'x-forwarded-for': `10.0.0.${i}` } });
+    s.on('connect_error', rej); s.timeout(8000).emit('room:join', { code: `X${i}`, name: 'x', avatarId: 'beer' }, (e, r) => { s.disconnect(); if (e) rej(e); else res(/Não encontrei/.test(r.error)); });
+  }));
+  return (await Promise.all(tries)).filter(Boolean).length;
+}
+
 const get = (port, path) => new Promise((res, rej) => {
   request({ host: 'localhost', port, path, rejectUnauthorized: false, servername: 'localhost', headers: { 'accept-encoding': 'gzip' } }, (r) => {
     let size = 0; r.on('data', (d) => { size += d.length; }); r.on('end', () => res({ status: r.statusCode, coding: r.headers['content-encoding'], size }));
@@ -88,7 +97,7 @@ async function atHome() {
     const r = await run(process.execPath, ['test-games.mjs'], { SERVER_URL: url }); must(r.ok, r.text); return r.text.split('\n').pop();
   });
   const stopped = await step('at home: stops when asked', async () => {
-    const log = (await home.compose('logs', 'app')).text; must(!/Error/.test(log), log);
+    const log = (await home.compose('logs', 'app')).text; must(!/error/i.test(log), log);
     const from = Date.now(); await home.compose('stop'); must(Date.now() - from < 6000, `took ${secs(from)}`);
     const code = (await docker('inspect', '--format', '{{.State.ExitCode}} {{.State.OOMKilled}}', (await home.compose('ps', '--all', '--quiet', 'app')).text)).text;
     must(code === '0 false', `ended with ${code}`);
@@ -104,6 +113,9 @@ async function onServer() {
     const html = await fetch(`http://127.0.0.1:${appPort}/`).then((r) => r.text()), script = /src="(\/assets\/[^"]+\.js)"/.exec(html)[1];
     const js = await get(tlsPort, script); must(js.coding === 'gzip', 'the site must be compressed');
     must((await openRoom(`https://localhost:${tlsPort}`)).lanIp === null, 'nobody needs to know the private address');
+    // Caddy says who is really there, so lying about it is no use. Another proxy is believed the same way
+    const lied = await guess(`https://localhost:${tlsPort}`, 40); must(lied >= 30 && lied <= 32, `${lied} wrong codes from one visitor`);
+    const each = await guess(`http://127.0.0.1:${appPort}`, 40); must(each === 40, `each visitor has a limit of their own: ${each} of 40`);
     must((await server.compose('port', 'app', '8080')).text.startsWith('127.0.0.1:'), 'only the proxy may reach the game');
     return `${Math.round(js.size / 1024)} KB of JavaScript`;
   });

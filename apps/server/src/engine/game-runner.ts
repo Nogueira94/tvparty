@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { report } from '../log.js';
 import type { Server } from 'socket.io';
 import type {
   ClientToServerEvents,
@@ -50,17 +51,27 @@ export class GameRunner {
   start(): void {
     this.participants = this.room.getPlayerList().filter((p) => p.connected).map((p) => p.id);
     this.room.setPhase('countdown');
-    this.countdownTick();
+    this.guard(() => this.countdownTick());
   }
 
   handleAction(playerId: string, type: string, data: unknown): boolean {
     if (this.room.phase !== 'playing' || !this.started) return false;
     if (!this.participants.includes(playerId)) return false;
 
-    this.update(this.game.handleAction(this.state, playerId, { type, data: data ?? {} }));
-    this.broadcastPublicState();
-    this.broadcastPrivateStates();
-    if (this.game.isPhaseOver(this.state)) this.endPhase();
+    let next: unknown;
+    try {
+      next = this.game.handleAction(this.state, playerId, { type, data: data ?? {} });
+    } catch (e) {
+      // Nothing has changed yet: this message is lost, and the match goes on
+      report(`${this.game.info.id} did not understand "${type.slice(0, 40)}"`, e);
+      return false;
+    }
+    this.guard(() => {
+      this.update(next);
+      this.broadcastPublicState();
+      this.broadcastPrivateStates();
+      if (this.game.isPhaseOver(this.state)) this.endPhase();
+    });
     return true;
   }
 
@@ -82,20 +93,24 @@ export class GameRunner {
   playersChanged(): void {
     if (!this.started || this.room.phase !== 'playing' || !this.game.setActivePlayers) return;
     const active = this.getParticipants().filter((p) => p.connected).map((p) => p.id);
-    this.update(this.game.setActivePlayers(this.state, active));
-    this.broadcastPublicState();
-    if (this.game.isPhaseOver(this.state)) this.endPhase();
+    this.guard(() => {
+      this.update(this.game.setActivePlayers!(this.state, active));
+      this.broadcastPublicState();
+      if (this.game.isPhaseOver(this.state)) this.endPhase();
+    });
   }
 
   advance(): boolean {
     if (this.room.phase !== 'phase_results') return false;
-    if (this.game.isGameOver(this.state)) {
-      this.endGame();
-    } else {
-      this.update(this.game.nextPhase(this.state));
-      this.room.round++;
-      this.beginPhase();
-    }
+    this.guard(() => {
+      if (this.game.isGameOver(this.state)) {
+        this.endGame();
+      } else {
+        this.update(this.game.nextPhase(this.state));
+        this.room.round++;
+        this.beginPhase();
+      }
+    });
     return true;
   }
 
@@ -133,12 +148,29 @@ export class GameRunner {
   }
 
   destroy(): void {
-    this.writeDown(false);
     this.destroyed = true;
     this.clearTimer();
+    try { this.writeDown(false); } catch (e) { report(`${this.game.info.id} was not written down`, e); }
   }
 
   // ─── Internals ──────────────────────────────────────────────────────────────
+
+  /**
+   * A mistake in one game ends that match and no other. The table goes back to the menu with the game still
+   * chosen, so one press starts it again.
+   */
+  private guard(step: () => void): void {
+    try {
+      step();
+    } catch (e) {
+      report(`${this.game.info.id} ended in the middle`, e);
+      if (this.destroyed) return;
+      this.room.stopGame();
+      this.room.setPhase('library');
+      this.io.to(this.room.code).emit('room:phase-changed', { phase: 'library', room: this.room.toPublicState() });
+      this.toHost()?.emit('error', { code: 'game-failed', message: 'Opa, este jogo travou! Já dá para começar de novo.' });
+    }
+  }
 
   private update(next: unknown): void {
     this.state = next;
@@ -151,7 +183,7 @@ export class GameRunner {
     this.written = true;
     const { id } = this.game.info;
     this.room.remember(id, [...this.played.keys()]);
-    this.store?.record({
+    if (this.room.notes.take()) this.store?.record({
       id: randomUUID(), tv: this.room.tvId, game: id, players: this.participants.length, rounds: this.room.totalRounds, settings: tidy(this.settings),
       startedAt: this.startedAt.toISOString(), endedAt: new Date().toISOString(), finished, played: [...this.played.values()],
     });
@@ -172,12 +204,12 @@ export class GameRunner {
   private countdownTick(): void {
     this.io.to(this.room.code).emit('game:countdown', this.countdownPayload());
     if (this.secondsLeft <= 0) {
-      this.timer = setTimeout(() => this.beginGame(), GO_HOLD_MS);
+      this.timer = setTimeout(() => this.guard(() => this.beginGame()), GO_HOLD_MS);
       return;
     }
     this.timer = setTimeout(() => {
       this.secondsLeft--;
-      this.countdownTick();
+      this.guard(() => this.countdownTick());
     }, 1000);
   }
 
@@ -200,7 +232,7 @@ export class GameRunner {
 
   private schedulePoll(): void {
     this.clearTimer();
-    this.timer = setTimeout(() => this.poll(), this.game.pollMs ?? POLL_MS);
+    this.timer = setTimeout(() => this.guard(() => this.poll()), this.game.pollMs ?? POLL_MS);
   }
 
   private poll(): void {

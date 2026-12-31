@@ -2,7 +2,7 @@ import { getSocket } from './socket.ts';
 import { useRoomStore } from './stores/room.store.ts';
 
 /** Remembers who this tab is, so a refresh or a dropped connection doesn't lose the seat. */
-interface Session { code: string; playerId: string }
+interface Session { code: string; playerId: string; secret: string }
 
 export const isPhone = () => window.location.pathname.startsWith('/join');
 const key = () => (isPhone() ? 'tvpg:player' : 'tvpg:tv');
