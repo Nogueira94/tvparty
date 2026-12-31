@@ -8,7 +8,7 @@ const [w, h] = size.split('x').map(Number);
 const FACES = ['beer', 'pizza', 'rocket', 'star', 'ghost', 'crown', 'fire', 'lightning', 'diamond', 'skull', 'rainbow', 'mushroom'];
 const LONG = ['Ana', 'Wanderley Mesqui', 'Zé', 'Maria Fernanda S', 'Tomás'];
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: LONG[i % 5], avatarId: FACES[i % 12], score: (n - i) * 437, connected: i !== 2, isHost: false, wins: i % 3, joinedAt: i }));
-const NAMES = { 'quiz-battle': 'Quiz Battle', profile: 'Perfil', 'code-breaker': 'Mega Senha', detective: 'Detetive', 'three-clues': '3 Pistas', 'napkin-draw': 'Guardanapo', 'last-call': 'Saideira', 'order-up': 'Sai um Chope!', 'hot-or-cold': 'Tá Quente, Tá Frio', 'powder-keg': 'Barril de Pólvora', 'sleeping-village': 'Aldeia Dorme' };
+const NAMES = { 'quiz-battle': 'Quiz Battle', profile: 'Perfil', 'code-breaker': 'Mega Senha', detective: 'Detetive', 'three-clues': '3 Pistas', 'napkin-draw': 'Guardanapo', 'last-call': 'Saideira', 'order-up': 'Sai um Chope!', 'hot-or-cold': 'Tá Quente, Tá Frio', 'powder-keg': 'Barril de Pólvora', stop: 'Stop', 'sleeping-village': 'Aldeia Dorme' };
 
 // ── Extreme states ──
 // The texts are as long as `read` accepts in each deck of the server (games/*/words.ts, questions.ts…): longer content never gets here
@@ -37,6 +37,14 @@ const awards = [
 ];
 const hotOrCold = (n, extra) => ({ subPhase: 'guess', mode: 'individual', turn: 8, totalTurns: 60, teams: null, giverId: 'p1', giverName: LONG[1], cold: 'Péssimo para o primeiro encontro', hot: 'Ótimo para o primeiro encontro', clue: 'churrasco na casa da sogra no domingo', doneIds: people(n).slice(3, 11).map((x) => x.id), guessers: n - 1, target: null, guesses: null, giverPoints: 0, teamPoints: null, skipped: false, timeLeftMs: 23000, totalTimeMs: 30000, ...extra });
 const heatEnd = (n, spread) => ({ subPhase: 'reveal', target: 97, giverPoints: 180, timeLeftMs: 7000, totalTimeMs: 7500, guesses: people(n).filter((x) => x.id !== 'p1').map((x, i) => ({ id: x.id, value: spread ? Math.min(100, i * 5) : 92 + (i % 9), points: i % 4 ? 260 : i % 3 ? 0 : 300 })).sort((a, b) => a.value - b.value) });
+// Stop: every answer as long as it gets, or everybody on the same one
+const TITLES = ['Auto da Compadecida, o filme de 2000', 'Avatar', 'As Aventuras de Pi e o tigre do barquinho', 'A Grande Família', 'Aladdin', 'Alice', 'Amor de Mãe', 'Aquaman', 'Aranhaverso', 'Alien', 'Anaconda', 'Asas da Panair do Brasil e a volta', 'Avenida Brasil', 'Arrow', 'Atlantis', 'Anastasia', 'A Era do Gelo 5', 'Armageddon', 'Argo', 'Amadeus'];
+const words = (n, per = 1, extra = {}) => { const ids = people(n).map((x) => x.id), list = []; for (let i = 0; i < n; i += i ? 1 : per) list.push({ id: list.length, text: TITLES[list.length], also: list.length ? [] : ['Alto da Compadecida', 'Auto da Compadescida'], ids: ids.slice(i, i ? i + 1 : per), points: i || per === 1 ? 10 : 5, guilty: null, ...extra[list.length] }); return list; };
+const stop = (n, extra) => ({ subPhase: 'review', round: 23, totalRounds: 24, theme: 'screen', letter: 'A', doneIds: people(n).slice(3, 9).map((x) => x.id), present: n - 1, cards: words(n), blankIds: [], ideas: [], trial: null, timeLeftMs: 43000, totalTimeMs: 60000, ...extra });
+const accused = (extra) => ({ byId: 'p3', picked: [2, 0, 11, 4, 5, 6], at: 1, votedIds: people(20).slice(0, 12).map((x) => x.id), need: 10, result: null, ...extra });
+const writer = (extra) => ({ answer: '', done: false, canAccuse: true, vote: null, ...extra });
+const blank = { blankIds: people(20).slice(12).map((x) => x.id), ideas: ['Auto da Compadecida', 'Cavaleiros do Zodíaco', 'As Panteras'] };
+
 const TASKS = {
   fill: { line: 74, tol: 7, speed: 38 }, fly: { hits: 4, hopMs: 700, path: [[100, 100], [0, 0], [100, 0], [0, 100]] }, bottle: { count: 4 }, bill: { terms: [48, 37, 29], options: [114, 104, 124, 113] }, odd_one: { cells: 28, odd: 17, twist: 1 },
   boss_says: { who: 'waiter' }, hands_off: {}, sequence: { spots: [15, 0, 3, 12, 5, 10, 6, 9] }, toast: { tol: 9, swingMs: 1100 }, wipe: { spots: [0, 2, 4, 9, 11, 7] },
@@ -127,15 +135,25 @@ const common = [
   ['sv-final', 'sleeping-village', 16, village(16, 9, { subPhase: 'end', winner: 'wolves', everyone: face(16) }), me('fool'), { over: true }],
 ];
 common.push(
+  ['st-spin', 'stop', 20, stop(20, { subPhase: 'spin', letter: null, cards: null, doneIds: [] }), writer()], ['st-writing', 'stop', 20, stop(20, { subPhase: 'writing', cards: null }), writer({ answer: 'Banana de pijamas e o urso do parquinho' }), { me: 'p1' }],
+  ['st-stop', 'stop', 20, stop(20, { doneIds: [] }), writer(), { wait: 700 }], ['st-review-20', 'stop', 20, stop(20), writer(), { wait: 2600 }], ['st-review-many', 'stop', 20, stop(20, { cards: words(20, 14) }), writer({ canAccuse: false }), { me: 'p5', wait: 2000 }], ['st-review-few', 'stop', 4, stop(4, { doneIds: ['p2'], cards: words(3, 2), blankIds: ['p3'], ideas: blank.ideas }), writer(), { me: 'p3', wait: 1600 }],
+  ['st-review-blank', 'stop', 20, stop(20, { cards: words(12), ...blank }), writer(), { me: 'p0', wait: 2600 }], ['st-review-one', 'stop', 4, stop(4, { doneIds: [], cards: words(1), blankIds: ['p1', 'p2', 'p3'], ideas: blank.ideas }), writer(), { me: 'p1', wait: 1600 }], ['st-nobody', 'stop', 20, stop(20, { cards: [], blankIds: people(20).map((x) => x.id), ideas: blank.ideas }), writer({ canAccuse: false })],
+  ['st-accusing', 'stop', 20, stop(20, { subPhase: 'accusing', trial: accused({ byId: 'p1', votedIds: [] }), doneIds: [] }), writer(), { me: 'p1', wait: 2600 }], ['st-voting', 'stop', 20, stop(20, { subPhase: 'voting', trial: accused(), doneIds: [] }), writer({ canAccuse: false }), { me: 'p0' }],
+  ['st-voting-many', 'stop', 20, stop(20, { subPhase: 'voting', cards: words(20, 14), trial: accused({ picked: [0], at: 0 }), doneIds: [] }), writer({ canAccuse: false, vote: true }), { me: 'p1' }], ['st-voting-2', 'stop', 2, stop(2, { subPhase: 'voting', trial: accused({ byId: 'p0', picked: [1], at: 0, votedIds: ['p0'], need: 2 }), present: 2, doneIds: [] }), writer({ canAccuse: false }), { me: 'p1' }],
+  ['st-guilty', 'stop', 20, stop(20, { subPhase: 'verdict', cards: words(20, 1, { 0: { guilty: true, points: 0 } }), trial: accused({ result: { yes: 12, no: 7 } }), doneIds: [] }), writer({ canAccuse: false }), { me: 'p0' }], ['st-absolved', 'stop', 6, stop(6, { subPhase: 'verdict', cards: words(6, 3, { 0: { guilty: false } }), trial: accused({ at: 1, result: { yes: 1, no: 5 } }), doneIds: [] }), writer({ canAccuse: false }), { me: 'p0' }],
+  ['st-end-20', 'stop', 20, stop(20, { subPhase: 'over', cards: words(20, 1, { 1: { guilty: true, points: 0 }, 2: { guilty: true, points: 0 } }), doneIds: [] }), writer(), { results: true, me: 'p2' }], ['st-end-12', 'stop', 20, stop(20, { subPhase: 'over', cards: words(12), ...blank, doneIds: [] }), writer(), { results: true, me: 'p14' }],
+  ['st-end-few', 'stop', 5, stop(5, { subPhase: 'over', cards: words(5, 2, { 2: { guilty: true, points: 0 } }), doneIds: [] }), writer(), { results: true, me: 'p0' }], ['st-final', 'stop', 20, stop(20, { subPhase: 'over', doneIds: [] }), {}, { over: true, awards: [{ title: 'Fora da Caixa', detail: '12 respostas que ninguém repetiu', ids: ['p1'] }, { title: 'Troll da Noite', detail: 'Condenação em 12 respostas', ids: ['p3', 'p1', 'p4'] }, { title: 'Vai com as Outras', detail: '12 respostas repetidas', ids: ['p1', 'p3'] }], wait: 3600 }],
   ['pk-teams', 'powder-keg', 9, kegs(9, 3, { subPhase: 'teams' }), { role: null, modules: [], pages: [], solved: [], half: null }], ['pk-intro', 'powder-keg', 9, kegs(9, 3, { subPhase: 'intro', round: 1 }), kegHand('manual', 'hoses', { half: { part: 1, otherId: 'p8' } }), { me: 'p1' }],
   ['pk-end', 'powder-keg', 9, kegEnd(9, 3), {}, { results: true, wait: 2200 }], ['pk-end-2', 'powder-keg', 4, kegEnd(4, 2), {}, { results: true, wait: 2200 }], ['pk-final', 'powder-keg', 9, kegEnd(9, 3), {}, { over: true, awards, wait: 3600 }],
 );
+// Where people type: the keyboard takes half of the phone
+const TYPING = ['st-spin', 'st-writing', 'st-typing', 'nap-guess', 'nap-guess-short', 'hc-clue', 'profile'];
 const only = tv ? [
   ['pk-live', 'powder-keg', 9, kegs(9, 3)], ['pk-live-2x3', 'powder-keg', 6, kegs(6, 2)], ['pk-live-2x2', 'powder-keg', 4, kegs(4, 2, {}, (t) => (t ? { waiting: true } : {}))], ['pk-live-3x2', 'powder-keg', 6, kegs(6, 3, {}, (t) => (t === 1 ? { state: 'boom', errors: 3 } : {}))],
   ['pk-intro-2', 'powder-keg', 4, kegs(4, 2, { subPhase: 'intro' })], ['pk-nobody', 'powder-keg', 9, kegs(9, 3, { subPhase: 'end' }, () => ({ state: 'boom', leftMs: 0 })), {}, { results: true, wait: 2200 }], ['lobby-pk', 'powder-keg', 9, null, {}, { phase: 'library' }], ['lobby-pk-5', 'powder-keg', 5, null, {}, { phase: 'library' }],
   ['detective', 'detective', 10, det], ['detective-end', 'detective', 10, detR], ['detective-result', 'detective', 10, detR, {}, { results: true }],
   ['lobby-3c', 'three-clues', 20, null, {}, { phase: 'library' }], ['lobby-3c-odd', 'three-clues', 6 /* one of them offline */, null, {}, { phase: 'library' }],
-  ['lobby-hc', 'hot-or-cold', 20, null, {}, { phase: 'library' }], ['lobby-lc', 'last-call', 20, null, {}, { phase: 'library' }], ['lobby-ou', 'order-up', 20, null, {}, { phase: 'library' }], ['menu', 'last-call', 20, null, {}, { phase: 'library', picker: true }],
+  ['lobby-st', 'stop', 20, null, {}, { phase: 'library' }], ['lobby-hc', 'hot-or-cold', 20, null, {}, { phase: 'library' }], ['lobby-lc', 'last-call', 20, null, {}, { phase: 'library' }], ['lobby-ou', 'order-up', 20, null, {}, { phase: 'library' }], ['menu', 'last-call', 20, null, {}, { phase: 'library', picker: true }],
   ['lobby-nap', 'napkin-draw', 20, null, {}, { phase: 'library' }], ['nap-gallery', 'napkin-draw', 20, nap(20, napEnd), {}, { over: true, gallery: works, wait: 1600 }], ['nap-gallery-3', 'napkin-draw', 20, nap(20, napEnd), {}, { over: true, gallery: works.slice(0, 3), wait: 1600 }],
   ['podium', 'quiz-battle', 20, quizR, {}, { over: true }], ['code-breaker-final', 'code-breaker', 20, { ...codeBreaker, secretCode: [1, 2, 3, 4] }, {}, { over: true }],
 ] : [
@@ -148,6 +166,8 @@ const only = tv ? [
   ['3c-ind-audience', 'three-clues', 20, solo(20), { team: null, part: 'audience' }, { me: 'p4' }],
   ['nap-guess', 'napkin-draw', 20, nap(20), { lastGuess: { n: 3, text: 'aquele filme do navio que afunda lá', close: true } }, { me: 'p2' }], ['nap-guess-short', 'napkin-draw', 20, nap(20, { mask: '____', category: 'Animais' }), { lastGuess: { n: 3, text: 'pato', close: false } }, { me: 'p2' }],
   ['nap-correct', 'napkin-draw', 20, nap(20), { word: 'calçadão de Copacabana 2' }, { me: 'p5' }], ['nap-not-counted', 'napkin-draw', 20, napTeams(20), { word: 'gato' }, { me: 'p15' }], ['nap-waiting', 'napkin-draw', 20, nap(20, { subPhase: 'choosing', hits: [] }), {}, { me: 'p4' }],
+  ['st-typing', 'stop', 20, stop(20, { subPhase: 'writing', cards: null }), writer({ answer: 'As Aventuras de Pi e o tigre do barquinho' }), { me: 'p1' }], ['st-sent', 'stop', 20, stop(20, { subPhase: 'writing', cards: null }), writer({ answer: 'As Aventuras de Pi e o tigre do barquinho', done: true }), { me: 'p3' }],
+  ['st-cried', 'stop', 20, stop(20, { subPhase: 'accusing', trial: accused({ votedIds: [] }), doneIds: [] }), writer(), { me: 'p0' }], ['st-ready', 'stop', 20, stop(20), writer(), { me: 'p4' }], ['lobby-st', 'stop', 20, null, {}, { phase: 'library' }],
   ['hc-guessing', 'hot-or-cold', 20, hotOrCold(20, { doneIds: [] }), { target: null, canSwap: false, myGuess: 100, done: false }, { me: 'p2' }], ['hc-locked', 'hot-or-cold', 20, hotOrCold(20), { target: null, canSwap: false, myGuess: 0, done: true }, { me: 'p4' }], ['hc-waiting', 'hot-or-cold', 20, hotOrCold(20, { subPhase: 'clue', clue: null }), { target: null }, { me: 'p2' }],
   ...Object.keys(TASKS).map((kind) => [`lc-${kind}`, 'last-call', 20, task(kind, { doneIds: [], ...(kind === 'fill' ? { maxLives: 5 } : {}) }), mine()]),
   ['lc-napkin', 'last-call', 20, task('bill'), mine({ napkinFrom: LONG[3] })], ['lc-done', 'last-call', 20, lastCallTeams(20), mine({ result: true })], ['lc-pest', 'last-call', 20, lastCall(20), mine({ canThrow: true, aim: 'p1' }), { me: 'p3' }], ['lc-pest-without', 'last-call', 20, lastCall(20), mine({ aim: 'p1' }), { me: 'p3' }],
@@ -158,22 +178,23 @@ const only = tv ? [
 await L.scenario(`Screens ${mode} ${size}${parts > 1 ? ` (${share})` : ''}`, async () => {
   const page = await L.openPage({ w, h, touch: !tv, url: `${L.DEV}${tv ? '/tv' : '/join'}`, label: mode });
   await L.wait(900);
-  const bad = [];
-  for (const [name, gameId, n, pub, priv = {}, o = {}] of [...common, ...only].filter(([name]) => name.startsWith(filter)).filter((_, i) => i % parts === part - 1)) {
-    await page.evaluate(async ([gameId, NAMES, players, pub, priv, o, scribble]) => {
+  const bad = []; let round = 1;
+  for (const [name, gameId, n, pub, priv = {}, o = {}] of [...common, ...only].filter(([name]) => (filter === 'keyboard' ? TYPING.includes(name) && (h > 250 || name.startsWith('st-')) : name.startsWith(filter))).filter((_, i) => i % parts === part - 1)) {
+    await page.evaluate(async ([gameId, NAMES, players, pub, priv, o, scribble, round]) => {
       const url = performance.getEntriesByType('resource').map((r) => r.name).find((x) => /room\.store\.ts/.test(x));
       const { useRoomStore } = await import(url);
       const phase = o.phase ?? (o.over ? 'game_over' : o.results ? 'phase_results' : 'playing');
       useRoomStore.setState({
         restoring: false, error: null, myPlayerId: o.me ?? 'p1', privateState: priv, countdown: null, stateReceivedAt: performance.now(),
         room: { code: 'WQMG', hostId: 'tv', hostConnected: true, players, phase, records: { 'order-up': 98760 }, currentGameId: gameId, currentGameName: NAMES[gameId], round: 1, totalRounds: 10 },
-        gameState: pub && { gameId, round: 1, totalRounds: 10, publicState: pub, participants: players.map((p) => p.id), timeLeftMs: null },
+        gameState: pub && { gameId, round, // another round: nothing is left from the screen before
+           totalRounds: 10, publicState: pub, participants: players.map((p) => p.id), timeLeftMs: null },
         phaseResults: o.results ? { gameId, round: 1, phaseScores: Object.fromEntries(players.map((p, i) => [p.id, i % 2 ? 0 : 900])), players, publicState: pub } : null,
         drawing: gameId === 'napkin-draw' && pub?.subPhase !== 'choosing' ? { turn: 7, ops: scribble } : null, gallery: o.gallery ?? [], galleryOpen: !!o.gallery, pickerOpen: !!o.picker,
-        availableGames: [...[['quiz-battle', 5, 2, 20], ['profile', 15, 2, 16], ['code-breaker', 5, 1, 20], ['detective', 10, 3, 10], ['last-call', 5, 2, 20], ['order-up', 5, 2, 20], ['hot-or-cold', 10, 3, 20], ['powder-keg', 10, 4, 9], ['sleeping-village', 20, 5, 16]].map(([id, estimatedMinutes, minPlayers, maxPlayers]) => ({ id, name: NAMES[id], description: '', emoji: '', minPlayers, maxPlayers, estimatedMinutes, totalRounds: 3, tags: [], ...(id === 'powder-keg' ? { roundOptions: [1, 2, 3], totalRounds: 2, playerCounts: [4, 6, 9] } : id === 'last-call' ? { roundOptions: [1, 3, 5] } : id === 'hot-or-cold' ? { roundOptions: [1, 2, 3], totalRounds: 1 } : {}) })), { id: 'napkin-draw', name: 'Guardanapo', description: '', emoji: '', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10, totalRounds: 1, roundOptions: [1, 2, 3], tags: [] }, { id: 'three-clues', name: '3 Pistas', description: '', emoji: '', minPlayers: 4, maxPlayers: 20, evenPlayers: true, estimatedMinutes: 10, totalRounds: 2, roundOptions: [1, 2, 3], tags: [] }],
+        availableGames: [...[['quiz-battle', 5, 2, 20], ['profile', 15, 2, 16], ['code-breaker', 5, 1, 20], ['detective', 10, 3, 10], ['last-call', 5, 2, 20], ['order-up', 5, 2, 20], ['hot-or-cold', 10, 3, 20], ['powder-keg', 10, 4, 9], ['stop', 10, 2, 20], ['sleeping-village', 20, 5, 16]].map(([id, estimatedMinutes, minPlayers, maxPlayers]) => ({ id, name: NAMES[id], description: '', emoji: '', minPlayers, maxPlayers, estimatedMinutes, totalRounds: 3, tags: [], ...(id === 'powder-keg' ? { roundOptions: [1, 2, 3], totalRounds: 2, playerCounts: [4, 6, 9] } : id === 'last-call' ? { roundOptions: [1, 3, 5] } : id === 'stop' ? { roundOptions: [6, 12, 18, 24], totalRounds: 12 } : id === 'hot-or-cold' ? { roundOptions: [1, 2, 3], totalRounds: 1 } : {}) })), { id: 'napkin-draw', name: 'Guardanapo', description: '', emoji: '', minPlayers: 3, maxPlayers: 20, estimatedMinutes: 10, totalRounds: 1, roundOptions: [1, 2, 3], tags: [] }, { id: 'three-clues', name: '3 Pistas', description: '', emoji: '', minPlayers: 4, maxPlayers: 20, evenPlayers: true, estimatedMinutes: 10, totalRounds: 2, roundOptions: [1, 2, 3], tags: [] }],
         gameOver: o.over ? { gameId, players, publicState: pub, ...(o.awards ? { awards: o.awards } : {}), ...(o.record ? { record: o.record } : {}) } : null,
       });
-    }, [gameId, NAMES, people(n), pub, priv, o, scribble]);
+    }, [gameId, NAMES, people(n), pub, priv, o, scribble, round++]);
     await L.wait(tv ? o.wait ?? 1100 : 300);
     await L.shot(page, `screen-${mode}-${w}-${name}`);
     const found = await L.audit(page, name);

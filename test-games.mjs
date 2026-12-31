@@ -74,6 +74,8 @@ async function start(t, opts = {}) {
   await t.tv.until('first state', () => t.tv.state);
 }
 const next = async (t) => { const r = await t.tv.ask('host:next'); check(r.ok, `next: ${r.error}`); };
+/** From now on, by the time an action of this phone returns, the TV has heard of it too: each has its own connection. */
+const follow = (t, p) => { const act = p.act.bind(p); p.act = async (...x) => { const answer = await act(...x); await t.tv.act('nothing'); return answer; }; return p; };
 const leaks = (c, key) => c.log.some((l) => l.event === 'game:state' && l.data.publicState[key] != null);
 
 /** Six neighbours who have all seen their roles. */
@@ -588,6 +590,68 @@ const tests = {
     for (const p of t.players) if (p !== giver) await p.act('guess', { value: side(p.id) === 0 ? target : target > 50 ? 0 : 100, done: true });
     await t.tv.until('results', () => t.tv.results, 12_000); const { teams, teamPoints } = t.tv.results.publicState;
     same([teamPoints, teams.map((x) => x.score)], [[300, 0], [300, 0]], 'the average of each side'); for (const p of t.players) same(t.tv.results.phaseScores[p.id], side(p.id) ? 0 : 300, 'everybody in the team');
+  },
+
+  async 'stop: a whole match, with an accusation'() {
+    const t = await table('stop', 4), settings = { stopAnswerMs: 20_000 }, total = {}; let [a, b, c, d] = t.players.map((p) => follow(t, p));
+    await start(t, { rounds: 6, settings }); same([t.tv.pub.totalRounds, t.tv.pub.present], [6, 4], 'as chosen');
+    const themes = new Set(), letters = new Set(), secrets = [];
+    const writing = async (round) => { await t.tv.until(`round ${round}`, () => t.tv.pub.round === round && t.tv.pub.subPhase === 'writing'); themes.add(t.tv.pub.theme); letters.add(t.tv.pub.letter); return t.tv.pub.letter; };
+    const write = (p, text, done = true) => { if (text) secrets.push({ who: p.id, text, at: t.tv.pub.round }); return p.act('answer', { text, done }); };
+    const all = async (round, texts) => { const L = await writing(round); for (const [i, x] of texts.entries()) await write(t.players[i], x && L + x); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review', 3000); return L; };
+    const mine = (p) => t.tv.pub.cards.find((x) => x.ids.includes(p.id));
+    const close = async (round) => { for (const p of t.players) await p.act('next'); await end(round); };
+    const end = async (round) => { await t.tv.until(`results ${round}`, () => t.tv.results?.publicState.round === round, 6000); for (const p of t.players) total[p.id] = (total[p.id] ?? 0) + t.tv.results.phaseScores[p.id]; await next(t); };
+
+    // 1. The same thing written in another way is worth half; a blank is worth nothing
+    let L = await writing(1); await d.act('answer', { text: `${L === 'Z' ? 'A' : 'Z'}osé`, done: true }); same(t.tv.pub.doneIds, [], 'another letter is refused');
+    await write(a, `${L}osé`); await write(b, `  ${L.toLowerCase()}oze `); await c.act('answer', { text: `${L}ibira`, done: false }); same(t.tv.pub.doneIds, [a.id, b.id], 'still typing');
+    await write(c, `${L}ibirapitanga`); await write(d, ''); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review');
+    same(t.tv.pub.cards.map((x) => [x.ids, x.points]), [[[a.id, b.id], 5], [[c.id], 10]], 'grouped'); same(t.tv.pub.blankIds, [d.id], 'blank'); check(t.tv.pub.ideas.length === 3, 'ideas for who had none');
+    await a.act('next'); same(t.tv.pub.doneIds, [a.id], 'one is happy'); await close(1); same(total, { [a.id]: 5, [b.id]: 5, [c.id]: 10, [d.id]: 0 }, 'points');
+
+    // 2. TROLLOU: one accuses, the table votes one by one
+    await all(2, ['osé', 'ibirapitanga', 'xpto', 'undufado']);
+    await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); await b.act('accuse'); await b.act('pick', { card: mine(b).id }); same([t.tv.pub.trial.byId, t.tv.pub.trial.picked], [a.id, []], 'only one accuses');
+    await a.act('charge'); same(t.tv.pub.subPhase, 'accusing', 'nobody chosen yet');
+    await a.act('pick', { card: mine(b).id }); await a.act('pick', { card: mine(c).id }); await a.act('pick', { card: mine(b).id }); await a.act('pick', { card: mine(d).id }); await a.act('charge');
+    await t.tv.until('the vote', () => t.tv.pub.subPhase === 'voting'); same([t.tv.pub.trial.picked, t.tv.pub.trial.need], [[mine(c).id, mine(d).id], 3], 'half plus one');
+    for (const [p, guilty] of [[a, true], [b, true], [c, false]]) await p.act('vote', { guilty }); await t.tv.until('three votes', () => t.tv.pub.trial.votedIds.length === 3); check(!JSON.stringify(t.tv.pub.trial).includes('guilty') && t.tv.pub.trial.result === null, 'who voted what is a secret');
+    await a.until('own vote', () => a.priv.vote === true); await d.act('vote', { guilty: true }); await t.tv.until('the verdict', () => t.tv.pub.subPhase === 'verdict'); same([t.tv.pub.trial.result, mine(c).guilty, mine(c).points], [{ yes: 3, no: 1 }, true, 0], 'condemned');
+    await t.tv.until('the second one', () => t.tv.pub.subPhase === 'voting' && t.tv.pub.trial.at === 1, 7000); for (const [p, guilty] of [[a, true], [b, true], [c, false], [d, false]]) await p.act('vote', { guilty });
+    await t.tv.until('the verdict', () => t.tv.pub.subPhase === 'verdict'); same([mine(d).guilty, mine(d).points], [false, 10], 'exactly half is not enough');
+    await end(2); same(total, { [a.id]: 15, [b.id]: 15, [c.id]: 10, [d.id]: 10 }, 'the troll scores nothing');
+
+    // 3. A false alarm: the same person cannot do it again, another one can
+    await all(3, ['osé', 'ibirapitanga', 'xpto', 'undufado']); await b.act('next'); await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); await a.act('withdraw');
+    await t.tv.until('the answers again', () => t.tv.pub.subPhase === 'review'); same(t.tv.pub.doneIds, [b.id], 'whoever was ready still is'); await a.until('no more', () => a.priv.canAccuse === false); await a.act('accuse'); same(t.tv.pub.subPhase, 'review', 'once a round');
+    await c.act('accuse'); await t.tv.until('another accuser', () => t.tv.pub.trial?.byId === c.id); await c.act('withdraw'); await t.tv.until('review', () => t.tv.pub.subPhase === 'review'); await close(3);
+
+    // 4. The phone dies while typing, and comes back with everything
+    L = await writing(4); await write(b, `${L}osé`, false); await sleep(100); b.drop(); await t.tv.until('one less', () => t.tv.pub.present === 3 || t.tv.room?.players.find((p) => p.id === b.id)?.isConnected === false);
+    const back = new Client('P2 again'); check((await back.ask('room:reconnect', { code: t.code, playerId: b.id, secret: b.secret })).ok, 'back'); await back.until('what was typed', () => back.priv?.answer === `${L}osé` && back.pub); check(back.pub.cards === null, 'nothing of the others');
+    back.id = b.id; t.players[1] = b = follow(t, back); for (const [i, p] of t.players.entries()) await write(p, L + ['undufado', 'osé', 'xpto', 'ibirapitanga'][i]); await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review'); await close(4);
+    for (const round of [5, 6]) { await all(round, ['osé', 'ibirapitanga', '', '']); await close(round); }
+
+    await t.tv.until('over', () => t.tv.over); for (const p of t.tv.over.players) same(p.score, total[p.id], 'the total adds up'); same([themes.size, letters.size], [6, 6], 'no theme and no letter repeats');
+    same(t.tv.over.awards.map((x) => [x.title, x.ids]), [['Fora da Caixa', [a.id, b.id]], ['Troll da Noite', [c.id]], ['Dedo-Duro', [a.id]]], 'awards');
+    // Nobody was told the letter or an answer before time
+    for (const x of [t.tv, ...t.players]) for (const l of x.log) if (l.event === 'game:state' || l.event === 'game:private') {
+      const p = l.data.publicState, early = p && (p.subPhase === 'spin' || p.subPhase === 'writing'); if (p?.subPhase === 'spin') check(p.letter === null, 'the letter came too soon'); if (early) check(p.cards === null && !p.ideas.length && !p.blankIds.length, 'answers came too soon');
+      if (early || l.event === 'game:private') for (const { who, text } of secrets) if (who !== x.id && !secrets.some((s) => s.who === x.id && s.text === text)) check(!JSON.stringify(l.data).includes(`"${text}"`), `${x.label} was told ${text}`);
+    }
+  },
+
+  async 'stop: two people, the clock and an accuser who vanishes'() {
+    const t = await table('stop', 1); check(!(await t.tv.ask('host:start-game', {})).ok, 'one is too few'); t.players.push(await seat(t.code, 'P2', 1)); const [a, b] = t.players.map((p) => follow(t, p));
+    await start(t, { rounds: 6, settings: { stopAnswerMs: 20_000 } }); await t.tv.until('writing', () => t.tv.pub.subPhase === 'writing'); const L = t.tv.pub.letter, began = Date.now(); same(t.tv.pub.totalTimeMs, 20_000, 'as chosen');
+    await a.act('answer', { text: `${L}osé`, done: true }); await b.act('answer', { text: `${L}ibirapitanga`, done: false });
+    await t.tv.until('time is up', () => t.tv.pub.subPhase === 'review', 24_000); check(Date.now() - began > 19_000, 'not before'); same(t.tv.pub.cards.map((x) => x.ids).sort(), [[a.id], [b.id]].sort(), 'what was being typed counts');
+    await a.act('accuse'); await a.act('pick', { card: t.tv.pub.cards.find((x) => x.ids[0] === b.id).id }); await a.act('charge'); await t.tv.until('the vote', () => t.tv.pub.subPhase === 'voting'); same(t.tv.pub.trial.need, 2, 'both have to agree');
+    await a.act('vote', { guilty: true }); await b.act('vote', { guilty: false }); await t.tv.until('results', () => t.tv.results, 8000); same(t.tv.results.phaseScores, { [a.id]: 10, [b.id]: 10 }, 'the word of one is not enough'); await next(t);
+    await t.tv.until('writing', () => t.tv.pub.round === 2 && t.tv.pub.subPhase === 'writing'); for (const [p, x] of [[a, 'osé'], [b, 'ibirapitanga']]) await p.act('answer', { text: t.tv.pub.letter + x, done: true });
+    await t.tv.until('the answers', () => t.tv.pub.subPhase === 'review'); await b.act('next'); await a.act('accuse'); await t.tv.until('silence', () => t.tv.pub.subPhase === 'accusing'); a.drop();
+    await t.tv.until('nobody waits for ever', () => t.tv.results?.publicState.round === 2, 12_000); same(t.tv.results.phaseScores, { [a.id]: 10, [b.id]: 10 }, 'nobody was accused');
   },
 
   async 'last-call: last one standing, and the pest'() {

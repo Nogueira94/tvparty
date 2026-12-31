@@ -11,8 +11,8 @@ await L.scenario('Remote control', async () => {
   const walker = tv.getByTestId('caneco-stroll'), where = async () => (await walker.boundingBox()).x;
   const from = await where(); await L.wait(1200); L.ok((await where()) < from - 40, 'Caneco walks in along the counter');
   await L.wait(1500); await L.shot(tv, 'menu'); await at(/Quiz/, 'menu');
-  for (const [re, what] of [[/Perfil/, 'right'], [/Mega/, 'right again'], [/Guardanapo/, 'one more'], [/3 Pistas/, 'and one more'], [/Saideira/, 'end of the shelf']]) { await keys('ArrowRight'); await at(re, what); }
-  await keys('ArrowDown'); await at(/Aldeia/, 'down'); for (const [re, what] of [[/Detetive/, 'left'], [/Barril/, 'left again'], [/Quente/, 'one more'], [/Sai um/, 'start of the shelf']]) { await keys('ArrowLeft'); await at(re, what); }
+  for (const [re, what] of [[/Perfil/, 'right'], [/Stop/, 'right again'], [/Mega/, 'one more'], [/Guardanapo/, 'and one more'], [/3 Pistas/, 'end of the shelf']]) { await keys('ArrowRight'); await at(re, what); }
+  await keys('ArrowDown'); await at(/Aldeia/, 'down'); for (const [re, what] of [[/Detetive/, 'left'], [/Barril/, 'left again'], [/Quente/, 'one more'], [/Sai um/, 'and one more'], [/Saideira/, 'start of the shelf']]) { await keys('ArrowLeft'); await at(re, what); }
   await keys('ArrowUp'); await at(/Quiz|Perfil/, 'up'); if (/Perfil/.test(await focus())) await keys('ArrowLeft'); await at(/Quiz/, 'back to the first'); await keys('Enter');
   const code = await L.roomCode(tv); const bots = []; for (const n of ['A', 'B', 'C']) bots.push(await L.bot(code, n));
   await L.wait(600); await at(/Começar/, 'lobby');

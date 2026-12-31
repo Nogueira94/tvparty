@@ -28,6 +28,7 @@ Restart `pnpm dev` after changing `tailwind.config.ts`: a Vite that is already o
 | --- | --- | --- | --- |
 | Quiz Battle | `quiz-battle` | 2–20 | Questions against the clock; the faster you are, the more you earn |
 | Perfil | `profile` | 2–16 | Clues from vague to obvious; get it before the others |
+| Stop | `stop` | 2–20 | A theme and a letter: write fast. Think that somebody made it up? Press TROLLOU and the table votes |
 | Mega Senha | `code-breaker` | 1–20 | The whole table tries to open a safe |
 | 3 Pistas | `three-clues` | 4–20, even | In pairs: one gives clues, the other guesses with their back to the TV, against the clock. Teams or individual |
 | Guardanapo | `napkin-draw` | 3–20 (4 in teams) | One draws on their phone, the drawing appears live on the TV and the table guesses by typing. Individual or teams |

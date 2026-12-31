@@ -94,8 +94,8 @@ async function matchesSaved() {
   const games = (fit) => new Set(list.filter(fit).map((m) => m.game)).size;
   const problems = [
     new Set(list.map((m) => m.id)).size === list.length || 'a match was saved twice',
-    games(() => true) === 11 || `matches of ${games(() => true)} games, expected 11`,
-    games((m) => m.played.length) === 5 || `${games((m) => m.played.length)} games said what was played, expected 5`,
+    games(() => true) === 12 || `matches of ${games(() => true)} games, expected 12`,
+    games((m) => m.played.length) === 6 || `${games((m) => m.played.length)} games said what was played, expected 6`,
     list.some((m) => m.finished) || 'no match got to the end',
     list.some((m) => m.tv) || 'no TV said who it is',
     /from the store: quiz-battle 60, profile starter set/.test(p.text) || 'the content of the store was not used',
