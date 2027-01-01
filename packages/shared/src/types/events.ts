@@ -12,9 +12,9 @@ export interface ClientToServerEvents {
     callback: (res: RoomCreateResponse) => void
   ) => void;
 
-  // Player joins an existing room
+  // Player joins an existing room. `seat` is the one this phone already had here: one phone, one person
   'room:join': (
-    payload: { code: string; name: string; avatarId: AvatarId },
+    payload: { code: string; name: string; avatarId: AvatarId; seat?: { playerId: string; secret: string } },
     callback: (res: RoomJoinResponse) => void
   ) => void;
 
@@ -24,7 +24,12 @@ export interface ClientToServerEvents {
     callback: (res: RoomReconnectResponse) => void
   ) => void;
 
-  // Leave for good. From the TV this closes the room for everyone
+  // Is this connection alive, and does it still have a seat? A phone asks when it wakes up
+  'room:here': (
+    callback: (res: GenericResponse) => void
+  ) => void;
+
+  // Leave. The phone may come back to what it had. From the TV this closes the room for everyone
   'room:leave': (
     callback: (res: GenericResponse) => void
   ) => void;
@@ -87,6 +92,9 @@ export interface ServerToClientEvents {
 
   // The TV closed the room
   'room:closed': () => void;
+
+  // This phone opened the room again in another tab, and the seat is there now
+  'room:moved': () => void;
 
   // Room phase changed (e.g. waiting → library → countdown → playing)
   'room:phase-changed': (payload: RoomPhaseChangedPayload) => void;

@@ -9,6 +9,9 @@ import type { GameDefinition } from '@tv-party-games/shared';
 import type { GameRunner } from './game-runner.js';
 import { Bucket } from '../socket/limits.js';
 
+/** A phone that leaves and comes back finds what it had. Only the last ones, so nobody fills the memory. */
+const MAX_DEPARTED = 40;
+
 const hashOf = (secret: string) => createHash('sha256').update(secret).digest();
 
 export interface RoomOptions {
@@ -42,6 +45,8 @@ export class Room {
   private socketMap: Map<string, string> = new Map();
   /** playerId → hash of the secret that opens the seat. The ids are public: everybody in the room sees them. */
   private locks: Map<string, Buffer> = new Map();
+  /** Who left by pressing the button, with the trophies of the night. Their lock stays too. */
+  private readonly departed: Map<string, Player> = new Map();
   private readonly seats: Map<string, Room>;
   readonly address: string;
   /** Since when nobody is here. */
@@ -71,7 +76,6 @@ export class Room {
     const socketId = this.socketMap.get(id);
     if (socketId !== undefined) this.seats.delete(socketId);
     this.socketMap.delete(id);
-    this.locks.delete(id);
   }
 
   /** A new secret for this seat. It goes to that device alone, and here only its hash stays. */
@@ -90,6 +94,8 @@ export class Room {
   close(): void {
     this.gameRunner?.destroy();
     for (const id of [...this.socketMap.keys()]) this.stand(id);
+    this.locks.clear();
+    this.departed.clear();
   }
 
   addPlayer(name: string, avatarId: AvatarId, socketId: string): Player {
@@ -105,6 +111,17 @@ export class Room {
     };
     this.players.set(player.id, player);
     this.sit(player.id, socketId);
+    return player;
+  }
+
+  /** Somebody who had left: a new name and a new face if they want, and the points and trophies of before. */
+  welcomeBack(playerId: string, name: string, avatarId: AvatarId, socketId: string): Player | null {
+    const before = this.departed.get(playerId);
+    if (!before) return null;
+    this.departed.delete(playerId);
+    const player: Player = { ...before, name: this.uniqueName(name), avatarId, connected: true };
+    this.players.set(playerId, player);
+    this.sit(playerId, socketId);
     return player;
   }
 
@@ -134,6 +151,13 @@ export class Room {
   }
 
   removePlayer(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (player) this.departed.set(playerId, player);
+    for (const id of this.departed.keys()) {
+      if (this.departed.size <= MAX_DEPARTED) break;
+      this.departed.delete(id);
+      this.locks.delete(id);
+    }
     this.players.delete(playerId);
     this.stand(playerId);
     this.noteWhoIsHere();
@@ -206,7 +230,7 @@ export class Room {
   }
 
   resetScores(): void {
-    for (const player of this.players.values()) {
+    for (const player of [...this.players.values(), ...this.departed.values()]) {
       player.score = 0;
     }
   }

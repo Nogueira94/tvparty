@@ -198,7 +198,10 @@ const tests = {
     await tv2.until('state for the returning TV', () => tv2.state);
     await b.ask('room:leave');
     await tv2.until('leave notice', () => tv2.saw('room:player-left'));
-    check(!(await new Client('b2').ask('room:reconnect', { code: t.code, playerId: b.id, secret: b.secret })).ok, 'leaving is final');
+    check(!(await new Client('b2').ask('room:reconnect', { code: t.code, playerId: b.id, secret: b.secret })).ok, 'who leaves does not come back alone');
+    const b2 = new Client('b2');
+    same((await b2.ask('room:join', { code: t.code, name: 'P2', avatarId: 'pizza', seat: { playerId: b.id, secret: b.secret } })).playerId, b.id, 'the same phone is the same person');
+    await b2.until('the match', () => b2.results ?? b2.state);
     await tv2.ask('room:leave');
     await c.until('closed notice', () => c.saw('room:closed'));
     check(!(await new Client('z').ask('room:join', { code: t.code, name: 'Z', avatarId: 'beer' })).ok, 'closed room is gone');

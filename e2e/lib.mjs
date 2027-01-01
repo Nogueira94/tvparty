@@ -73,6 +73,16 @@ export async function openPage({ w, h, touch = false, url, label, init }) {
   return page;
 }
 
+/** What scanning the QR code again does: another tab of the same browser. */
+export async function scanAgain(phone, code, { init } = {}) {
+  const page = await phone.context().newPage();
+  if (init) await page.addInitScript(init);
+  watch(page, `${phone.who} (new tab)`);
+  await page.goto(`${BASE}/join/${code}`);
+  page.who = phone.who;
+  return page;
+}
+
 /** With ANDROID_TV=emulator-5554 the TV is the app, inside that device: any match can be played on it. */
 export async function openTV(extra = {}) {
   if (!process.env.ANDROID_TV) return openPage({ w: 1280, h: 720, url: `${BASE}/`, label: 'TV', ...extra });

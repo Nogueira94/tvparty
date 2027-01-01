@@ -9,14 +9,16 @@ import { AvatarPicker } from '../../shared/components/Avatar.tsx';
 import { Logo } from '../../shared/components/Logo.tsx';
 import { MascotSimple } from '../../shared/mascot/Mascot.tsx';
 import { sfx } from '../../audio/sound.ts';
+import { seatIn } from '../../session.ts';
 
-const remembered = () => { try { return localStorage.getItem('tvpg:name') ?? ''; } catch { return ''; } };
+const remembered = (key: string) => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
+const NAME_KEY = 'tvpg:name', FACE_KEY = 'tvpg:face';
 
 export default function JoinScreen() {
   const urlCode = /^\/join\/([^/]*)/.exec(window.location.pathname)?.[1]?.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) ?? '';
-  const [name, setName] = useState(remembered);
-  // Start on a random face so a full table doesn't end up as twelve wizards
-  const [avatarId, setAvatarId] = useState<AvatarId>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]!.id);
+  const [name, setName] = useState(() => remembered(NAME_KEY));
+  // The face of last time. The first time, a random one, so a full table doesn't end up as twelve wizards
+  const [avatarId, setAvatarId] = useState<AvatarId>(() => (AVATARS.find((a) => a.id === remembered(FACE_KEY)) ?? AVATARS[Math.floor(Math.random() * AVATARS.length)]!).id);
   const [busy, setBusy] = useState(false);
   const error = useRoomStore((s) => s.error);
   const setError = useRoomStore((s) => s.setError);
@@ -29,7 +31,8 @@ export default function JoinScreen() {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
-    getSocket().timeout(8000).emit('room:join', { code, name: name.trim(), avatarId }, (err, res) => {
+    const seat = seatIn(code); // this phone was already in this room: the same person comes back
+    getSocket().timeout(8000).emit('room:join', { code, name: name.trim(), avatarId, ...(seat && { seat: { playerId: seat.playerId, secret: seat.secret } }) }, (err, res) => {
       setBusy(false);
       if (err) { setError('A sala não respondeu. Você está no mesmo Wi-Fi da TV?'); return; }
       if (!res.ok) {
@@ -38,7 +41,7 @@ export default function JoinScreen() {
         return;
       }
       sfx.correct();
-      try { localStorage.setItem('tvpg:name', name.trim()); } catch { /* private mode */ }
+      try { localStorage.setItem(NAME_KEY, name.trim()); localStorage.setItem(FACE_KEY, avatarId); } catch { /* private mode */ }
     });
   }
 

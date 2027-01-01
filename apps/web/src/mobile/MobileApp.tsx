@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useRoomStore } from '../stores/room.store.ts';
 import { webGameRegistry } from '../games/registry.ts';
 import { leaveRoom } from '../session.ts';
+import { comeBack } from '../hooks/useSocketSetup.ts';
 import { Avatar } from '../shared/components/Avatar.tsx';
 import { Button } from '../shared/components/Button.tsx';
 import { ConnectionBanner } from '../shared/components/ConnectionBanner.tsx';
@@ -21,6 +22,7 @@ export default function MobileApp() {
   const results = useRoomStore((s) => s.phaseResults);
   const over = useRoomStore((s) => s.gameOver);
   const restoring = useRoomStore((s) => s.restoring);
+  const moved = useRoomStore((s) => s.moved);
   const countdown = useRoomStore((s) => s.countdown);
   const [askLeave, setAskLeave] = useState(false);
   usePhoneDirector();
@@ -29,6 +31,14 @@ export default function MobileApp() {
 
   const view = (() => {
     if (restoring) return { key: 'restoring', el: <Notice anim="running" title="Voltando para a sala…" /> };
+    if (moved) {
+      return { key: 'moved', el: (
+        <Notice anim="pointing" title="Você está em outra aba">
+          <p className="mb-5">O jogo continua lá. Cada celular vale por uma pessoa.</p>
+          <Button size="lg" onClick={comeBack}>Jogar nesta aba</Button>
+        </Notice>
+      ) };
+    }
     if (!room || !me) return { key: 'join', el: <JoinScreen /> };
     if (over) {
       return over.players.some((p) => p.id === me.id)
@@ -49,7 +59,7 @@ export default function MobileApp() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-night" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      {me && (
+      {me && !moved && (
         <header className="flex h-14 shrink-0 items-center gap-2 bg-ink px-3">
           <Avatar avatarId={me.avatarId} size={2.5} />
           <span className="min-w-0 flex-1 truncate text-lg font-bold">{me.name}</span>
@@ -58,7 +68,7 @@ export default function MobileApp() {
           <button type="button" aria-label="Sair da sala" onClick={() => setAskLeave(true)} className="px press flex h-9 w-9 items-center justify-center text-lilac [--n:0.125rem]"><Icon name="door" size={1.25} /></button>
         </header>
       )}
-      {me && room && !room.hostConnected && <p role="alert" className="shrink-0 bg-beer px-4 py-2 text-center text-base font-bold text-ink">A TV perdeu a conexão. Não saia, ela já volta.</p>}
+      {me && !moved && room && !room.hostConnected && <p role="alert" className="shrink-0 bg-beer px-4 py-2 text-center text-base font-bold text-ink">A TV perdeu a conexão. Não saia, ela já volta.</p>}
 
       {/* No exit animation: a leaving screen would still react to taps and to the new state */}
         <motion.div key={view.key} className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.12 }}>
