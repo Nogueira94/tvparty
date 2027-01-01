@@ -34,6 +34,7 @@ export function narrate(p: SleepingVillagePublicState): Line {
       return { anim: 'surprised', text: 'Silêncio. A cartomante está falando com os mortos.', sounds: [['spirits', 0]] };
     case 'announcement': {
       const v = p.news?.victim;
+      const foiled = v?.role === 'fool' && !left ? ' Não era esse o plano.' : ''; // the fool only wins by the vote
       if (p.news?.cause === 'vote') {
         return v
           ? { anim: v.role === 'wolf' ? 'woohoo' : 'oops', text: `A aldeia decidiu: ${v.name} está fora. ${plain(v)}!`, sounds: [['stamp', 0], [v.role === 'wolf' ? 'correct' : 'lose', 500]] }
@@ -41,11 +42,11 @@ export function narrate(p: SleepingVillagePublicState): Line {
       }
       if (p.news?.cause === 'shot') {
         return v
-          ? { anim: 'surprised', text: `O caçador atirou em ${v.name}. ${plain(v)}!`, sounds: [['shot', 0]] }
+          ? { anim: 'surprised', text: `O caçador atirou em ${v.name}. ${plain(v)}!${foiled}`, sounds: [['shot', 0]] }
           : { anim: 'thoughtful', text: 'O caçador respirou fundo e baixou a arma.', sounds: [['miss', 0]] };
       }
       return v
-        ? { anim: 'sad', text: `O sol nasceu, mas ${v.name} não acordou. ${plain(v)}.${left}`, sounds: [['rooster', 0], ['lose', 1300]] }
+        ? { anim: 'sad', text: `O sol nasceu, mas ${v.name} não acordou. ${plain(v)}.${foiled}${left}`, sounds: [['rooster', 0], ['lose', 1300]] }
         : { anim: 'excited', text: `O sol nasceu e todas as portas se abriram.${left}`, sounds: [['rooster', 0]] };
     }
     case 'hunter': {

@@ -4,7 +4,7 @@ import { availableParallelism } from 'node:os';
 
 const JOBS = [
   // The slowest first
-  ['three-clues.mjs', 'group'], ['sleeping-village.mjs'], ['order-up.mjs', 'shifts'], ['powder-keg.mjs', 'pairs'], ['powder-keg.mjs', 'trios'], ['stop.mjs', 'match'], ['stop.mjs', 'judging'], ['stop.mjs', 'final'], ['hot-or-cold.mjs', 'individual'], ['last-call.mjs', 'match'], ['audio.mjs', 'songs'], ['order-up.mjs', 'together'], ['order-up.mjs', 'rivals'], ['three-clues.mjs', 'individual'], ['napkin-draw.mjs', 'individual'], ['napkin-draw.mjs', 'group'], ['classics.mjs', 'profile'],
+  ['three-clues.mjs', 'group'], ['sleeping-village.mjs'], ['sleeping-village.mjs', 'five'], ['order-up.mjs', 'shifts'], ['powder-keg.mjs', 'pairs'], ['powder-keg.mjs', 'trios'], ['stop.mjs', 'match'], ['stop.mjs', 'judging'], ['stop.mjs', 'final'], ['hot-or-cold.mjs', 'individual'], ['last-call.mjs', 'match'], ['audio.mjs', 'songs'], ['order-up.mjs', 'together'], ['order-up.mjs', 'rivals'], ['three-clues.mjs', 'individual'], ['napkin-draw.mjs', 'individual'], ['napkin-draw.mjs', 'group'], ['classics.mjs', 'profile'],
   ...['1280x720', '1920x1080'].flatMap((size) => [1, 2, 3, 4].map((k) => ['screens.mjs', 'tv', size, `${k}/4`])), ['classics.mjs', 'detective'], ['remote-control.mjs'], ['last-call.mjs', 'gestures'], ['powder-keg.mjs', 'modules'], ['last-call.mjs', 'group'], ['hot-or-cold.mjs', 'group'], ['audio.mjs', 'effects'],
   ...['320x568', '390x844', '844x390'].flatMap((size) => [1, 2].map((k) => ['screens.mjs', 'phone', size, `${k}/2`])),
   ...['360x330', '320x300', '667x200'].map((size) => ['screens.mjs', 'phone', size, '1/1', 'keyboard']), ['classics.mjs', 'code-breaker'], ['classics.mjs', 'quiz'], ['reconnection.mjs'], ['doors.mjs'],

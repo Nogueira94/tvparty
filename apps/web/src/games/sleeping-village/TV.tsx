@@ -167,7 +167,7 @@ const SHORT: Record<SleepingVillageRole, string> = {
   wolf: 'Ataca de noite',
   seer: 'Fala com os mortos',
   hunter: 'Morre atirando',
-  fool: 'Quer morrer',
+  fool: 'Quer ser votado',
   villager: 'Caça os lobos',
 };
 

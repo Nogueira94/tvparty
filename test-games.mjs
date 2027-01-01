@@ -88,6 +88,18 @@ async function village() {
   return { t, all: t.players, by: (role) => t.players.filter((p) => p.role === role) };
 }
 
+/** The wolf takes `victim` in the night, and everybody left votes for `accused`. */
+async function villageDay(t, all, victim, accused, atDawn = () => {}) {
+  const living = () => all.filter((x) => t.tv.pub.aliveIds.includes(x.id)), notMe = (p, who) => (p === who ? living().find((x) => x !== who) : who).id; // the dead get no votes
+  await t.tv.until('night', () => t.tv.pub.subPhase === 'night', 15000);
+  for (const p of all) await p.act('pick', { targetId: notMe(p, victim) });
+  await t.tv.until('the news', () => t.tv.pub.news, 15000); atDawn();
+  await t.tv.until('debate', () => t.tv.pub.subPhase === 'debate', 15000);
+  for (const p of living()) await p.act('ready');
+  await t.tv.until('vote', () => t.tv.pub.subPhase === 'voting');
+  for (const p of living()) await p.act('vote', { targetId: notMe(p, accused) });
+}
+
 /** What a perfect finger would send in Saideira. */
 function solve(c) {
   switch (c.kind) {
@@ -798,18 +810,32 @@ const tests = {
     for (const [mode, sizes] of [['pairs', [2, 2, 2]], ['trios', [3, 3]]]) { const six = await table('powder-keg', 6); await start(six, { settings: { powderKegTeams: mode } }); same(six.tv.pub.teams.map((x) => x.ids.length), sizes, `six in ${mode}`); }
   },
 
-  async 'sleeping-village: the fool wins by dying'() {
-    const { t, by, all } = await village();
-    const fool = by('fool')[0];
-    await t.tv.until('night', () => t.tv.pub.subPhase === 'night', 15000);
-    for (const p of all) await p.act('pick', { targetId: p === fool ? all.find((x) => x !== fool).id : fool.id });
+  async 'sleeping-village: the fool wins by the vote'() {
+    const { t, by, all } = await village(), fool = by('fool')[0], [v1] = by('villager');
+    await villageDay(t, all, v1, fool);
     await t.tv.until('the end', () => t.tv.pub.winner, 20000);
-    same(t.tv.pub.winner, 'fool', 'winner');
+    same([t.tv.pub.winner, t.tv.pub.news.cause], ['fool', 'vote'], 'winner');
     await t.tv.until('results', () => t.tv.results, 12000);
     for (const p of all) same(t.tv.results.phaseScores[p.id], p === fool ? 1000 : 0, `${p.role} points`);
     await next(t);
     await t.tv.until('over', () => t.tv.over);
     same(t.tv.over.players.filter((p) => p.wins).map((p) => p.id), [fool.id], 'one trophy');
+  },
+
+  async 'sleeping-village: the fool killed by the wolf wins nothing'() {
+    const { t, by, all } = await village(), fool = by('fool')[0], wolf = by('wolf')[0];
+    await villageDay(t, all, fool, wolf, () => same([t.tv.pub.news.victim.id, t.tv.pub.winner], [fool.id, null], 'dead, and the game goes on'));
+    await t.tv.until('the end', () => t.tv.pub.winner, 20000);
+    same(t.tv.pub.winner, 'village', 'winner');
+    await t.tv.until('results', () => t.tv.results, 12000);
+    for (const p of all) same(t.tv.results.phaseScores[p.id], ['wolf', 'fool'].includes(p.role) ? 0 : 1000, `${p.role} points`);
+  },
+
+  async 'sleeping-village: five people are a wolf, a fool and three villagers'() {
+    const t = await table('sleeping-village', 5); await start(t);
+    for (const p of t.players) await p.until('role', () => p.priv?.myRole);
+    same(t.players.map((p) => p.priv.myRole).sort(), ['fool', 'villager', 'villager', 'villager', 'wolf'], 'roles dealt');
+    const { wolf, fool, villager, seer, hunter } = t.tv.pub.counts; same([wolf, fool, villager, seer, hunter], [1, 1, 3, 0, 0], 'and the TV says so');
   },
 };
 

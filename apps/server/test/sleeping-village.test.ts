@@ -40,11 +40,13 @@ const start = (n: number, settings = {}) => new Table(n, settings).allReady().at
 
 test('roles by number of players', () => {
   const count = (n: number) => dealRoles(n).reduce<Record<string, number>>((a, r) => ({ ...a, [r]: (a[r] ?? 0) + 1 }), {});
-  assert.deepEqual(count(5), { wolf: 1, hunter: 1, seer: 1, fool: 1, villager: 1 });
+  assert.deepEqual(count(5), { wolf: 1, fool: 1, villager: 3 });
+  assert.deepEqual(count(6), { wolf: 1, fool: 1, hunter: 1, seer: 1, villager: 2 });
   for (let n = 5; n <= 16; n++) {
     const c = count(n);
     assert.equal(dealRoles(n).length, n);
     assert.equal(c['wolf'], n >= 12 ? 3 : n >= 8 ? 2 : 1);
+    assert.equal(c['fool'], 1);
     assert.ok(c['wolf']! * 2 < n - 1, 'the wolves never start close to winning');
   }
 });
@@ -66,20 +68,37 @@ test('the wolves kill, the village votes and wins', () => {
   assert.equal(game.isPhaseOver(t.s), true);
 });
 
-test('the fool wins and ends the game: by vote, by the wolves and by the shot', () => {
-  const a = start(7); a.night(null).expire().allReady().vote(a.who('fool')).expire().at('end');
-  const b = start(7); b.night(b.who('fool')).expire().at('end');
-  const c = start(7); c.night(c.who('hunter')).expire().at('hunter').do(c.who('hunter'), 'shoot', { targetId: c.who('fool') }).at('announcement').expire().at('end');
-  for (const t of [a, b, c]) {
+test('the fool wins by the vote, at any size of table', () => {
+  for (const n of [5, 7, 16]) {
+    const t = start(n); t.night(null).expire().allReady().vote(t.who('fool')).expire().at('end');
     assert.equal(t.p.winner, 'fool');
-    const scores = game.getPhaseScores(t.s);
-    assert.deepEqual(Object.entries(scores).filter(([, n]) => n > 0), [[t.who('fool'), WIN_POINTS]]);
+    assert.deepEqual(Object.entries(game.getPhaseScores(t.s)).filter(([, x]) => x > 0), [[t.who('fool'), WIN_POINTS]]);
   }
 });
 
-test('the wolves win when the numbers are even', () => {
+test('the fool killed by the wolves or by the hunter wins nothing, and the game goes on', () => {
+  const a = start(7); a.night(a.who('fool')).expire().at('debate');
+  const b = start(7); b.night(b.who('hunter')).expire().at('hunter').do(b.who('hunter'), 'shoot', { targetId: b.who('fool') }).at('announcement').expire().at('debate');
+  for (const t of [a, b]) {
+    assert.equal(t.p.winner, null);
+    t.allReady().vote(t.who('wolf')).expire().at('end');
+    assert.equal(t.p.winner, 'village');
+    assert.equal(game.getPhaseScores(t.s)[t.who('fool')], 0);
+  }
+});
+
+test('five people, no hunter and no seer: a whole game', () => {
   const t = start(5);
-  t.night(t.who('villager')).expire().allReady().vote(t.who('seer')).expire().at('night');
+  t.night(t.who('villager', 0)).expire().at('debate').allReady().vote(t.who('villager', 1)).expire().at('night');
+  // There are dead, but nobody to talk to them
+  t.night(t.who('fool')).at('announcement').expire().at('end');
+  assert.equal(t.p.winner, 'wolves');
+});
+
+test('the wolves win when the numbers are even', () => {
+  const t = start(6);
+  t.night(t.who('villager', 0)).expire().allReady().vote(t.who('seer')).expire();
+  t.night(t.who('villager', 1)).expire().allReady().vote(null).expire();
   assert.equal(t.p.aliveIds.length, 3);
   t.night(t.who('hunter')).expire().at('hunter').expire().at('announcement').expire().at('end');
   assert.equal(t.p.winner, 'wolves');
@@ -107,7 +126,7 @@ test('hunter: shoots when dying at night or by vote, and the game resumes from t
 });
 
 test('the hunter takes the last wolf: the village wins', () => {
-  const t = start(5); const h = t.who('hunter');
+  const t = start(6); const h = t.who('hunter');
   t.night(h).expire().do(h, 'shoot', { targetId: t.who('wolf') }).expire().at('end');
   assert.equal(t.p.winner, 'village');
 });
@@ -226,7 +245,7 @@ test('500 random games: they end, have the right winner and leak no secrets', ()
     const pack = left.filter((f) => f.role === 'wolf').length;
     if (winner === 'village') assert.equal(pack, 0);
     if (winner === 'wolves') assert.ok(pack * 2 >= left.length || t.p.night === MAX_NIGHTS);
-    if (winner === 'fool') assert.equal(t.p.news?.victim?.role, 'fool');
+    if (winner === 'fool') assert.deepEqual([t.p.news?.victim?.role, t.p.news?.cause], ['fool', 'vote']);
     wins[winner!] = (wins[winner!] ?? 0) + 1;
     assert.ok(Object.values(game.getPhaseScores(t.s)).some((x) => x === WIN_POINTS));
   }
