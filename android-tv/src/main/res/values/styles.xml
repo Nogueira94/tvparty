@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="night">#271246</color>
-    <color name="plum">#3A1D63</color>
 
     <style name="Tv" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@drawable/opening</item>
