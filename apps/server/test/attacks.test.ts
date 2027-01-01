@@ -150,3 +150,56 @@ test('the private address is only for the TV that opened localhost', async () =>
   const outside = device({ host: 'game.example.com' }); await outside.ask('room:create', {}); await until('sync', () => outside.last('room:sync')); assert.equal(outside.last('room:sync')!['lanIp'], null);
 });
 });
+
+describe('one phone, one person', { concurrency: true }, () => {
+const seatOf = (d: Device) => ({ playerId: d.id, secret: d.secret });
+
+test('the code scanned again, in another tab: the same seat, and the old tab is told', async () => {
+  const { server, room, device } = await open(), { tv, code, phones: [ana, rui] } = await room(3, 'detective'); await until('roles', () => ana!.last('game:private'));
+  const mine = ana!.last('game:private'); Object.assign(server.rooms.get(code)!.players.get(ana!.id)!, { wins: 3, score: 700 });
+  const tab = device(), res = await tab.ask('room:join', { code, name: 'Outra', avatarId: 'ghost', seat: seatOf(ana!) });
+  assert.deepEqual([res['ok'], res['playerId']], [true, ana!.id]); await until('the match', () => tab.last('game:private') && tab.last('game:state')); await until('the old tab', () => ana!.heard.some((h) => h.event === 'room:moved'));
+  const list = server.rooms.get(code)!.getPlayerList(); assert.equal(list.length, 3); assert.deepEqual(list.filter((p) => p.id === ana!.id).map((p) => [p.name, p.avatarId, p.wins, p.score, p.connected]), [['P0', 'beer', 3, 700, true]]);
+  assert.deepEqual(tab.last('game:private'), mine, 'the same role'); assert.equal(tab.last('room:sync')!['secret'], undefined, 'it already has the secret');
+  // The old tab has nothing to say, hears no more, and closing it changes nothing
+  const heard = ana!.heard.length; assert.equal((await ana!.ask('game:action', { type: 'x' }))['ok'], false); assert.ok((await tv.ask('host:cancel-game'))['ok']); await until('the lobby', () => tab.last('room:phase-changed')); assert.equal(ana!.heard.length, heard);
+  ana!.s.disconnect(); await pause(150); assert.equal(server.rooms.get(code)!.players.get(tab.id)!.connected, true); assert.equal(rui!.last('room:player-disconnected'), undefined);
+  // And back to the first one, as many times as they like
+  const again = device(); assert.ok((await again.ask('room:reconnect', { code, ...seatOf(ana!) }))['ok']); await until('moved', () => tab.heard.some((h) => h.event === 'room:moved')); assert.equal(server.rooms.get(code)!.players.size, 3);
+});
+
+test('who leaves and comes back keeps the trophies, even with another name', async () => {
+  const { server, room, device } = await open(), { code, tv, phones: [ana] } = await room(2), at = server.rooms.get(code)!, before = seatOf(ana!); Object.assign(at.players.get(ana!.id)!, { wins: 2, score: 50 });
+  await ana!.ask('room:leave'); assert.equal(at.players.size, 1); await until('the TV', () => tv.last('room:player-left'));
+  assert.equal((await device().ask('room:reconnect', { code, ...before }))['ok'], false, 'nothing brings them back on its own');
+  const back = device(), res = await back.ask('room:join', { code, name: 'Ana Maria', avatarId: 'ghost', seat: before }); await until('the seat', () => back.last('room:sync'));
+  assert.equal(res['playerId'], before.playerId); const p = at.players.get(before.playerId)!; assert.deepEqual([p.name, p.avatarId, p.wins, p.score, p.connected, at.players.size], ['Ana Maria', 'ghost', 2, 50, true, 2]);
+  assert.notEqual(back.secret, before.secret); assert.equal((await device().ask('room:reconnect', { code, ...before }))['ok'], false, 'the old secret is over'); assert.ok((await device().ask('room:reconnect', { code, ...seatOf(back) }))['ok']);
+});
+
+test('who leaves in the middle of a match and comes back is still in it', async () => {
+  const { room, device } = await open(), { code, phones: [ana, rui] } = await room(4, 'detective'); await until('roles', () => ana!.last('game:private')); const role = ana!.last('game:private'), seat = seatOf(ana!);
+  await ana!.ask('room:leave'); await until('the table', () => rui!.last('room:player-left')); const back = device(); assert.ok((await back.ask('room:join', { code, name: 'P0', avatarId: 'beer', seat }))['ok']);
+  await until('the match', () => back.last('game:private')); assert.ok(back.last('game:state')!['participants'].includes(seat.playerId)); assert.deepEqual(back.last('game:private')!['privateState'].myRole, role!['privateState'].myRole);
+});
+
+test('a seat that is not yours opens nothing: you come in as somebody new', async () => {
+  const { server, room, device } = await open(), { tv, code, phones: [ana, rui] } = await room(2), at = server.rooms.get(code)!; at.players.get(ana!.id)!.wins = 5; let size = 2;
+  const other = await room(1), wrong: unknown[] = [null, 'x', [], {}, { playerId: ana!.id }, { playerId: ana!.id, secret: rui!.secret }, { playerId: ana!.id, secret: '' }, { playerId: tv.id, secret: tv.secret }, { playerId: '__proto__', secret: ana!.secret }, seatOf(other.phones[0]!)];
+  for (const seat of wrong) { const d = device(), r = await d.ask('room:join', { code, name: 'Novo', avatarId: 'beer', seat }); assert.ok(r['ok']); assert.equal(at.players.size, ++size); assert.ok(![ana!.id, rui!.id, tv.id].includes(r['playerId'])); assert.equal(at.players.get(r['playerId'])!.wins, 0); }
+  assert.equal(ana!.last('room:moved'), undefined); assert.ok(ana!.s.connected); assert.ok((await ana!.ask('room:here'))['ok']);
+});
+
+test('coming and going does not fill the memory, and the last ones are remembered', async () => {
+  const { server, room } = await open(), { code, phones } = await room(1), at = server.rooms.get(code)! as Any;
+  const seats = Array.from({ length: 300 }, (_, i) => { const p = at['addPlayer'](`X${i}`, 'beer', `s${i}`), secret = at['lock'](p.id); at['removePlayer'](p.id); return { id: p.id, secret }; });
+  assert.ok(at['departed'].size <= 40); assert.equal(at['locks'].size, 2 + at['departed'].size); assert.equal(at['opens'](seats[0]!.id, seats[0]!.secret), false); assert.ok(at['opens'](seats.at(-1)!.id, seats.at(-1)!.secret)); assert.ok(at['opens'](phones[0]!.id, phones[0]!.secret));
+  // The points of a match that ended do not come back with them
+  at['departed'].get(seats.at(-1)!.id).score = 900; at['stopGame'](); assert.equal(at['departed'].get(seats.at(-1)!.id).score, 0);
+});
+
+test('a phone that wakes up learns whether it still has a seat', async () => {
+  const { room, device } = await open(), { tv, phones: [ana] } = await room(1); assert.deepEqual(await device().ask('room:here'), { ok: false }); assert.deepEqual(await ana!.ask('room:here'), { ok: true }); assert.deepEqual(await tv.ask('room:here'), { ok: true });
+  await tv.ask('room:leave'); assert.deepEqual(await ana!.ask('room:here'), { ok: false });
+});
+});

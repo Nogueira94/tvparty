@@ -1,6 +1,30 @@
 import * as L from './lib.mjs';
 
-await L.scenario('Sleeping Village', async () => {
+// With five there is no hunter and no fortune teller, and the fool only wins by the vote
+if (process.argv[2] === 'five') await L.scenario('Sleeping Village, five people', async () => {
+  const tv = await L.openTV(), code = await L.createRoom(tv, 'Aldeia Dorme'), all = await L.phones(code, 5);
+  await tv.getByRole('button', { name: '1 min' }).click(); await L.start(tv); await tv.getByRole('heading', { name: 'Quem mora na aldeia?' }).waitFor();
+  for (const text of ['1 Lobo', '1 Bobo da corte', '3 Aldeões']) await tv.getByText(text, { exact: true }).waitFor();
+  L.ok(!(await tv.getByText(/Cartomante|Caçador/).count()), 'three villagers, a wolf and a fool'); await L.wait(900); await L.shot(tv, 'sv-five-roles');
+  const role = {};
+  for (const p of all) {
+    const b = await p.getByRole('button', { name: /Toque e segure/ }).boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); role[p.who] = await p.locator('button.select-none').innerText();
+    if (/^Bobo/.test(role[p.who])) await L.shot(p, 'sv-five-fool');
+    await p.mouse.up(); await p.getByRole('button', { name: 'Já decorei' }).click();
+  }
+  const who = (r) => all.filter((p) => role[p.who].startsWith(r)), [wolf] = who('Lobo'), [fool] = who('Bobo'), villagers = who('Aldeão');
+  L.ok(wolf && fool && villagers.length === 3 && /Só assim você vence/.test(role[fool.who]), JSON.stringify(role));
+  const tap = (p, name) => p.getByRole('group', { name: 'Aldeia' }).getByRole('button', { name }).click();
+  await tv.getByRole('heading', { name: 'A aldeia dorme…' }).waitFor();
+  for (const p of all) await tap(p, p === fool ? wolf.who : fool.who);
+  // The wolf got the fool: nobody wins yet
+  await tv.getByText('Era bobo da corte').waitFor(); await tv.getByTestId('narrator').locator('p.sr-only').filter({ hasText: 'Não era esse o plano.' }).waitFor({ state: 'attached' });
+  await L.wait(2600); await L.shot(tv, 'sv-five-foiled'); await tv.getByRole('heading', { name: 'Quem é o lobo?' }).waitFor({ timeout: 15_000 }); L.ok(true, 'the game goes on without the fool');
+});
+
+
+else await L.scenario('Sleeping Village', async () => {
   const tv = await L.openTV();
   const title = (text) => tv.getByRole('heading', { name: text }); 
   const narrator = tv.getByTestId('narrator');

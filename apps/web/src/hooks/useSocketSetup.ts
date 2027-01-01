@@ -1,31 +1,68 @@
 import { useEffect } from 'react';
 import { getSocket, connectSocket } from '../socket.ts';
 import { useRoomStore } from '../stores/room.store.ts';
-import { clearSession, readSession, saveSession } from '../session.ts';
+import { clearSession, codeInAddress, isPhone, readSession, saveSession } from '../session.ts';
 import type { GameStatePayload, GamePhaseResultsPayload, GameOverPayload, RoomPhase } from '@tv-party-games/shared';
 
 function setPhase(phase: RoomPhase): void {
   useRoomStore.setState((s) => (s.room && s.room.phase !== phase ? { room: { ...s.room, phase } } : {}));
 }
 
+/** How long a phone that wakes up waits for the server before giving the connection up for dead. */
+const ALIVE_MS = 2000;
+
+/** Back to the seat this browser has in the room. */
+export function comeBack(): void {
+  const session = readSession();
+  if (!session) { // the person left in another tab
+    useRoomStore.getState().reset();
+    useRoomStore.setState({ restoring: false });
+    return;
+  }
+  getSocket().emit('room:reconnect', session, (res) => {
+    useRoomStore.setState({ restoring: false });
+    if (res.ok) return;
+    // Somebody who types the address on another night did not ask for the room of the last party
+    const asked = !isPhone() || codeInAddress() !== null;
+    clearSession();
+    useRoomStore.getState().reset();
+    if (asked) useRoomStore.getState().setError(res.error ?? 'Esta sala já fechou.');
+  });
+}
+
 export function useSocketSetup(): void {
   useEffect(() => {
     const socket = getSocket();
+    let waiting = false; // connected again while nobody was looking at this phone
+
+    /**
+     * Somebody is looking at this tab. A phone that was locked finds its connection dead, and would only notice
+     * many seconds later: it looks frozen, and people scan the code again. So it asks right away.
+     */
+    const attend = () => {
+      if (document.hidden) return;
+      const again = () => { socket.disconnect().connect(); };
+      if (!socket.connected) { again(); return; }
+      if (waiting || useRoomStore.getState().moved) { waiting = false; comeBack(); return; }
+      socket.timeout(ALIVE_MS).emit('room:here', (err, res) => {
+        if (err) again();
+        else if (!res.ok && useRoomStore.getState().room) comeBack();
+      });
+    };
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) attend(); };
+    document.addEventListener('visibilitychange', attend);
+    window.addEventListener('pageshow', onShow);
+    window.addEventListener('online', attend);
 
     if (readSession()) useRoomStore.setState({ restoring: true });
 
     socket.on('connect', () => {
       useRoomStore.getState().setConnectionStatus('connected');
-      const session = readSession();
-      if (!session) return;
-      socket.emit('room:reconnect', session, (res) => {
-        useRoomStore.setState({ restoring: false });
-        if (res.ok) return;
-        clearSession();
-        useRoomStore.getState().reset();
-        useRoomStore.getState().setError(res.error ?? 'Esta sala já fechou.');
-      });
+      // A forgotten tab must not take the seat from the one in use, so it waits until somebody looks at it
+      if (isPhone() && document.hidden) { waiting = true; return; }
+      if (readSession() && !useRoomStore.getState().moved) comeBack();
     });
+    socket.on('room:moved', () => useRoomStore.setState({ moved: true }));
     socket.on('disconnect', () => useRoomStore.getState().setConnectionStatus('disconnected'));
     socket.on('connect_error', () => useRoomStore.getState().setConnectionStatus('error'));
 
@@ -33,8 +70,8 @@ export function useSocketSetup(): void {
       useRoomStore.getState().setRoom(payload.room);
       useRoomStore.getState().setMyPlayerId(payload.myPlayerId);
       useRoomStore.getState().setAvailableGames(payload.availableGames);
-      useRoomStore.setState({ lanIp: payload.lanIp, restoring: false, error: null });
-      // Coming back to a seat, the secret is the one this tab already has
+      useRoomStore.setState({ lanIp: payload.lanIp, restoring: false, moved: false, error: null });
+      // Coming back to a seat, the secret is the one this browser already has
       saveSession({ code: payload.room.code, playerId: payload.myPlayerId, secret: payload.secret ?? readSession()?.secret ?? '' });
     });
 
@@ -163,6 +200,10 @@ export function useSocketSetup(): void {
     connectSocket();
 
     return () => {
+      document.removeEventListener('visibilitychange', attend);
+      window.removeEventListener('pageshow', onShow);
+      window.removeEventListener('online', attend);
+      socket.off('room:moved');
       socket.off('room:player-left');
       socket.off('room:host-status');
       socket.off('room:closed');

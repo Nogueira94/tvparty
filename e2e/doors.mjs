@@ -1,9 +1,11 @@
 /** Addresses, old sessions and refusals: everything that decides who gets in, as people see it. */
 import * as L from './lib.mjs';
 
-const session = (page, change) => page.evaluate(([key, patch]) => {
-  const s = JSON.parse(sessionStorage.getItem(key)); if (patch) sessionStorage.setItem(key, JSON.stringify({ ...s, ...patch })); return s;
-}, [new URL(page.url()).pathname.startsWith('/join') ? 'tvpg:player' : 'tvpg:tv', change]);
+/** What the device keeps of its seat: the TV in the tab, the phone in the whole browser. */
+const session = (page, change) => page.evaluate((patch) => {
+  if (!location.pathname.startsWith('/join')) return JSON.parse(sessionStorage.getItem('tvpg:tv'));
+  const [s, ...others] = JSON.parse(localStorage.getItem('tvpg:seats')); if (patch) localStorage.setItem('tvpg:seats', JSON.stringify([{ ...s, ...patch }, ...others])); return s;
+}, change);
 
 /** A page that hears what the test wants besides what the server says. */
 async function wired(page) {
@@ -30,10 +32,15 @@ await L.scenario('Doors', async () => {
   for (let i = 0; i < 3; i++) { await ana.reload(); await ana.getByText('Você está no balcão').waitFor(); } L.ok((await session(ana)).secret === mine.secret, 'the same secret after three reloads');
   await tv.reload(); await tv.getByTestId('room-code').waitFor(); L.ok((await L.roomCode(tv)) === code, 'and the TV too');
 
-  // Somebody with the id of another, or a tab from before the secrets, is told the room is over and may start again
-  for (const secret of ['x'.repeat(32), undefined, '']) {
-    const thief = await L.phone(code, 2); await session(thief, { playerId: mine.playerId, secret }); if (secret === undefined) await thief.evaluate(() => { const s = JSON.parse(sessionStorage.getItem('tvpg:player')); delete s.secret; sessionStorage.setItem('tvpg:player', JSON.stringify(s)); });
+  // Somebody with the id of another is told the room is over and may start again
+  for (const secret of ['x'.repeat(32), '']) {
+    const thief = await L.phone(code, 2); await session(thief, { playerId: mine.playerId, secret });
     await thief.reload(); await thief.getByRole('alert').getByText('Esta sala já fechou').waitFor(); L.ok(await thief.getByText(/código/i).first().isVisible(), 'back to the code'); await thief.context().close();
+  }
+  // And with no secret at all, or with rubbish in its place, it is a phone that was never here
+  for (const seats of [[{ code, playerId: mine.playerId }], { code }, 'x']) {
+    const thief = await L.phone(code, 2); await thief.evaluate((x) => localStorage.setItem('tvpg:seats', JSON.stringify(x)), seats);
+    await thief.reload(); await thief.getByRole('heading', { name: 'Quem é você?' }).waitFor(); L.ok(!(await thief.getByRole('alert').count()), 'asked who they are'); await thief.context().close();
   }
   await ana.reload(); await ana.getByText('Você está no balcão').waitFor(); L.ok(true, 'nothing happened to her');
 

@@ -108,7 +108,27 @@ export function registerHandlers(io: IO, socket: Sock, { rooms, store, visitors,
     return room && id !== undefined ? { room, id } : null;
   }
 
-  /** Gets up for good. From the TV this closes the room for everyone. */
+  /** One person, one seat: a phone that opens the room again takes it over from the tab it had before. */
+  function takeOver(room: Room, id: string): void {
+    const before = room.getSocketId(id), other = before !== undefined && before !== socket.id ? io.sockets.sockets.get(before) : undefined;
+    void other?.leave(room.code);
+    other?.emit('room:moved');
+  }
+
+  /** Somebody who was already here sits down again, and sees what is going on. */
+  function sitAgain(room: Room, id: string, reply: Reply): void {
+    takeOver(room, id);
+    void socket.join(room.code);
+    const player = room.reconnectPlayer(id, socket.id)!; // the callers know that there is one
+    reply({ ok: true, playerId: id, room: room.toPublicState() });
+    socket.to(room.code).emit('room:player-reconnected', { player });
+    sync(room, id);
+    room.gameRunner?.sendOwn(socket.id, id);
+    room.gameRunner?.playersChanged();
+    room.gameRunner?.syncTo(socket.id, id);
+  }
+
+  /** Gets up. From the TV this closes the room for everyone. */
   function leave(): void {
     const at = seat();
     if (!at) return;
@@ -168,18 +188,24 @@ export function registerHandlers(io: IO, socket: Sock, { rooms, store, visitors,
     const already = room.getPlayerIdBySocket(socket.id);
     if (already) { reply({ ok: true, playerId: already, room: room.toPublicState() }); return; }
 
+    // Nor does the same phone in another tab. The secret says whose seat it is, as in room:reconnect
+    const had = payload['seat'] as Loose | null | undefined, mine = had?.['playerId'];
+    const known = room.opens(mine, had?.['secret']) && mine !== room.hostId ? mine : null;
+    if (known && room.players.has(known)) { leave(); sitAgain(room, known, reply); return; }
+
     const name = String(payload['name'] ?? '').trim(), avatar = AVATARS.find((a) => a.id === payload['avatarId']);
     if (!name) { reply({ ok: false, error: 'Digite seu nome.' }); return; }
     if (!avatar) { reply({ ok: false, error: 'Escolha um personagem.' }); return; }
     if (room.players.size >= MAX_ROOM_PLAYERS) { reply({ ok: false, error: 'O balcão está cheio (20 jogadores).' }); return; }
 
     leave();
-    const player = room.addPlayer(name, avatar.id, socket.id);
+    const player = (known && room.welcomeBack(known, name, avatar.id, socket.id)) || room.addPlayer(name, avatar.id, socket.id);
     void socket.join(room.code);
 
     reply({ ok: true, playerId: player.id, room: room.toPublicState() });
     socket.to(room.code).emit('room:player-joined', { player });
     sync(room, player.id, room.lock(player.id));
+    if (player.id === known) room.gameRunner?.playersChanged(); // back to the match it had left
     room.gameRunner?.syncTo(socket.id, player.id);
   });
 
@@ -187,13 +213,13 @@ export function registerHandlers(io: IO, socket: Sock, { rooms, store, visitors,
   // Only with the secret of the seat. Every refusal says the same, so it does not tell which rooms exist
   on('room:reconnect', (payload, reply) => {
     const room = rooms.get(String(payload['code'] ?? '')), id = payload['playerId'];
-    if (!room?.opens(id, payload['secret'])) { reply({ ok: false, error: 'Esta sala já fechou.' }); return; }
+    if (!room?.opens(id, payload['secret']) || (id !== room.hostId && !room.players.has(id))) { reply({ ok: false, error: 'Esta sala já fechou.' }); return; }
 
     const now = seat();
     if (now && (now.room !== room || now.id !== id)) leave();
-    void socket.join(room.code);
 
     if (id === room.hostId) {
+      void socket.join(room.code);
       room.reconnectHostSocket(socket.id);
       reply({ ok: true, room: room.toPublicState() });
       sync(room, id);
@@ -202,15 +228,11 @@ export function registerHandlers(io: IO, socket: Sock, { rooms, store, visitors,
       room.gameRunner?.syncTo(socket.id, id);
       return;
     }
-
-    const player = room.reconnectPlayer(id, socket.id)!; // a seat with a lock always has somebody
-    reply({ ok: true, room: room.toPublicState() });
-    socket.to(room.code).emit('room:player-reconnected', { player });
-    sync(room, player.id);
-    room.gameRunner?.sendOwn(socket.id, player.id);
-    room.gameRunner?.playersChanged();
-    room.gameRunner?.syncTo(socket.id, player.id);
+    sitAgain(room, id, reply);
   });
+
+  // ── room:here ──────────────────────────────────────────────────────────────
+  on('room:here', (_payload, reply) => reply({ ok: seat() !== null }));
 
   // ── room:leave ─────────────────────────────────────────────────────────────
   on('room:leave', (_payload, reply) => {

@@ -66,6 +66,8 @@ export interface RoomStore {
 
   // True while we try to get back into a room after a refresh
   restoring: boolean;
+  // Phone only: the same person is now in another tab
+  moved: boolean;
 
   // TV only: open the game picker as soon as the lobby shows
   pickerOpen: boolean;
@@ -132,6 +134,7 @@ export const useRoomStore = create<RoomStore>((set) => ({
   setCountdown: (n) => set({ countdown: n }),
 
   restoring: false,
+  moved: false,
   pickerOpen: false,
   setPickerOpen: (open) => set({ pickerOpen: open }),
   confirm: null,
@@ -155,6 +158,7 @@ export const useRoomStore = create<RoomStore>((set) => ({
       error: null,
       selectedGameId: null,
       pickerOpen: false,
+      moved: false,
     }),
 }));
 

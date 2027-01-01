@@ -10,7 +10,7 @@ export function Notice({ anim, icon, title, tone = 'foam', children }: {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center" role="status">
       {anim ? <MascotSimple anim={anim} size={10} /> : icon}
-      <h1 className={`font-display text-4xl leading-none ${color}`}>{title}</h1>
+      <h1 className={`text-balance font-display text-4xl leading-none ${color}`}>{title}</h1>
       {children && <div className="max-w-xs text-lg leading-snug text-foam">{children}</div>}
     </div>
   );

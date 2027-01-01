@@ -109,9 +109,12 @@ export const NIGHTS_AWAY = 2;
 
 const TEAM: Record<SleepingVillageRole, SleepingVillageTeam> = { villager: 'village', hunter: 'village', seer: 'village', wolf: 'wolves', fool: 'fool' };
 
+/** With five, the hunter and the seer would leave a single villager at the table. */
+const ALL_ROLES_FROM = 6;
+
 export function dealRoles(count: number): SleepingVillageRole[] {
   const wolves = count >= 12 ? 3 : count >= 8 ? 2 : 1;
-  const special: SleepingVillageRole[] = [...Array<SleepingVillageRole>(wolves).fill('wolf'), 'hunter', 'seer', 'fool'];
+  const special: SleepingVillageRole[] = [...Array<SleepingVillageRole>(wolves).fill('wolf'), 'fool', ...(count >= ALL_ROLES_FROM ? (['hunter', 'seer'] as const) : [])];
   return [...special, ...Array<SleepingVillageRole>(Math.max(0, count - special.length)).fill('villager')];
 }
 
@@ -182,7 +185,8 @@ function winnerNow(s: SleepingVillageState): SleepingVillageTeam | null {
 
 function afterNews(s: SleepingVillageState): SleepingVillageState {
   const role = s.news?.victim?.role;
-  if (role === 'fool') return { ...go(s, 'end'), winner: 'fool' };
+  // Only the vote counts. Killed by the wolves or by the hunter, the fool is one more dead
+  if (role === 'fool' && s.news?.cause === 'vote') return { ...go(s, 'end'), winner: 'fool' };
   if (role === 'hunter') return { ...go(s, 'hunter'), hunterId: s.news!.victim!.id };
   const winner = winnerNow(s);
   if (winner) return { ...go(s, 'end'), winner };

@@ -57,7 +57,7 @@ export const ROLES: Record<SleepingVillageRole, { name: string; plural: string; 
   wolf: { name: 'Lobo', plural: 'Lobos', color: '#FF8A72', team: 'wolves', what: 'À noite, escolha quem morre. De dia, disfarce.' },
   hunter: { name: 'Caçador', plural: 'Caçadores', color: '#FFB51F', team: 'village', what: 'Se você morrer, pode levar alguém junto.' },
   seer: { name: 'Cartomante', plural: 'Cartomantes', color: '#C9B3EE', team: 'village', what: 'À noite, pergunte aos mortos se alguém é lobo. Eles podem mentir.' },
-  fool: { name: 'Bobo da corte', plural: 'Bobos da corte', color: '#FF8FB4', team: 'fool', what: 'Seu plano é morrer. Se conseguir, você vence.' },
+  fool: { name: 'Bobo da corte', plural: 'Bobos da corte', color: '#FF8FB4', team: 'fool', what: 'Faça a aldeia votar em você. Só assim você vence.' },
 };
 
 export const ROLE_ORDER: SleepingVillageRole[] = ['wolf', 'seer', 'hunter', 'fool', 'villager'];

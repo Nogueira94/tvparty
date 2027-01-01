@@ -143,6 +143,7 @@ An app for Fire TV, Google TV and Android TV that opens the site of the game ful
 There are no accounts and no passwords, and the only thing people type about themselves is a name. What has to be protected is the match, and the server.
 
 - **Each seat has a secret.** The TV and every phone get a random key when they sit down, and need it to come back after losing the signal. The server only keeps a fingerprint of the key (a hash). Knowing the code of the room, or the number of a player, is not enough to take their place.
+- **One phone is one person.** The phone keeps that key in the browser, one per room. Scanning the QR code again, in any tab, goes back to the same seat: name, character, points and trophies. Only one tab plays at a time. Another browser, or a private window, is somebody else. To try a game alone with several players, open private windows.
 - **An error stays where it happened.** A broken message is thrown away. If a game breaks, that match ends, the TV says so and goes back to the menu. The other rooms do not notice.
 - **There are limits**, far above what a party does:
 

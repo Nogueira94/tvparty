@@ -26,6 +26,8 @@ https://github.com/Nogueira94/tvparty/releases/latest/download/tv-party-games.ap
 2. Open **Settings → My Fire TV → Developer options → Install unknown apps** and allow Downloader. If "Developer options" is not there, open **About** and press OK seven times on the name of the TV.
 3. In Downloader, type the address above and choose **Install**.
 
+If the home screen keeps the old icon after an update, uninstall the app and install it again. Nothing is lost.
+
 The names may change a little from one version to another. TVs with **Vega OS**, the newer system of some Amazon sticks, do not install APKs.
 
 ## Making a new release
@@ -64,7 +66,7 @@ export ANDROID_HOME=~/Library/Android/sdk   # on macOS
 
 `-PgameUrl=https://example.com` points the app to another server. The address has to use HTTPS, except in the debug version.
 
-`node android-tv/art.mjs` draws the banner and the icon again, if the logo changes.
+`node android-tv/art.mjs` draws the banner and the icon again, if the logo changes. Fire TV only looks at the square icon, and only if it is in a `drawable` folder. Google TV and Android TV show the banner.
 
 ## Testing
 

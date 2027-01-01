@@ -60,9 +60,9 @@ The TV is the narrator: it types the story on screen, letter by letter, without 
 | Wolf | Wolves | At night, chooses with the other wolves who dies |
 | Hunter | Village | When they die, may take somebody along |
 | Seer | Village | Asks the dead whether somebody is a wolf |
-| Fool | Alone | Wants to die. If they do, the game ends and they win |
+| Fool | Alone | Wants to be voted out. If they are, the game ends and they win |
 
-5 to 16 players. Wolves: 1 (5 to 7 players), 2 (8 to 11), 3 (12 to 16). The other three special roles appear once each.
+5 to 16 players. Wolves: 1 (5 to 7 players), 2 (8 to 11), 3 (12 to 16). The fool is always there. The hunter and the seer come in from 6 players on: with 5 there are 3 villagers, 1 wolf and 1 fool.
 
 **One round**
 
@@ -72,7 +72,7 @@ The TV is the narrator: it types the story on screen, letter by letter, without 
 4. **Debate (1, 2 or 3 min).** Ends early if everybody says they are ready.
 5. **Vote (40 s).** The most voted person leaves. On a tie or a majority for "nobody", no one leaves.
 
-**The end:** fool dead for any reason → the fool wins. No wolves left → the village wins. As many wolves as everybody else, or more → the wolves win. Undecided on the 12th night → the wolves win. Winners get 1000 points, dead or alive.
+**The end:** fool voted out → the fool wins. Killed by the wolves or by the hunter, the fool is one more dead and the game goes on. No wolves left → the village wins. As many wolves as everybody else, or more → the wolves win. Undecided on the 12th night → the wolves win. Winners get 1000 points, dead or alive.
 
 **Phases:** `roles → night → spirits → announcement → (hunter → announcement) → debate → voting → announcement → … → end`
 
